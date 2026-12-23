@@ -178,7 +178,9 @@ let cfgLista = null, dispo = null, dispoClave = '', reloj = null, sondeo = null;
 const yo = ls.get('yo') || {};
 const e = { paso: 'sede', sede: '', primera: null, nueva: false, telefono: yo.telefono || '', ig: yo.ig || '', nombre: yo.nombre || '', servicio: null, man: null, fecha: '', hora: null, reserva: null, idem: '' };
 
+let fotos = ls.get('fotos') || {};
 function cargarCfg() {
+  api('fotos').then(r => { fotos = r.fotos; ls.set('fotos', fotos); }).catch(() => {});
   cfgLista = api('config').then(c => { cfg = c; ls.set('cfg', c); return c; });
   cfgLista.catch(() => {});
   return cfgLista;
@@ -305,16 +307,28 @@ PANTALLAS.servicio = () => conDatos(() => cfgLista, 'Cargando servicios', () => 
   const op = s => el('button', { class: 'op' + (s.solo_nuevas ? ' pack' : ''), on: ev => { if (!e.servicio || e.servicio.id !== s.id) { e.fecha = ''; e.hora = null; } e.servicio = s; pedirDispo(true); elegir(ev.currentTarget, sigue); } },
     el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.descripcion && el('small', {}, s.descripcion), el('small', {}, dura(s.duracion))), s.precio ? el('div', { class: 'precio num' }, soles(s.precio)) : null);
   if (!packs.length && !otros.length) return [el('h1', {}, 'Pronto abrimos la agenda'), el('p', { class: 'bajada' }, 'Todavía no hay servicios para reservar en línea. Escríbenos y te agendamos.'), contacto('Hola, quiero reservar una cita')];
-  const cats = [...new Set(otros.map(s => s.categoria))];
-  return [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Elige un servicio.'),
-    packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op)] : null,
-    cats.map(c => [(c || packs.length) ? el('h2', {}, c || 'Más servicios') : null, otros.filter(s => s.categoria === c).map(op)])].flat(4);
+  // Categorías que ve la clienta, en este orden. Lo que no calce va a "Otros".
+  const CATS = [['Promos', /^promo/i], ['Manos', /^mano/i], ['Pies', /^pie/i], ['Cabello', /^cabel/i], ['Pestañas y cejas', /^(pesta|ceja)/i], ['Depilaciones', /^depil/i], ['Otros', /^/]];
+  const cat = s => CATS.find(c => c[1].test((s.categoria || '').trim()))[0], abrir = [];
+  const grupos = CATS.map(([n]) => {
+    const l = otros.filter(s => cat(s) === n);
+    if (!l.length) return null;
+    const min = Math.min(...l.map(s => s.precio || Infinity)), signo = el('span', { 'aria-hidden': 'true', style: 'flex:none;font-size:26px;font-weight:400;line-height:1;color:var(--rosa)' });
+    const caja = el('div', { style: 'padding:0 0 10px 14px' }, l.map(op));
+    const b = el('button', { class: 'op', on: () => abrir.forEach(f => f(n)) }, el('div', { class: 'cuerpo' }, el('b', {}, n), el('small', {}, l.length + (l.length === 1 ? ' servicio' : ' servicios') + (min < Infinity ? ', desde ' + soles(min) : ''))), signo);
+    const ver = si => { caja.hidden = !si; signo.textContent = si ? '−' : '+'; b.setAttribute('aria-expanded', String(si)); };
+    abrir.push(x => { const si = x === n && caja.hidden; ver(si); if (si) setTimeout(() => b.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); });
+    ver(!!e.servicio && !e.servicio.solo_nuevas && cat(e.servicio) === n);
+    return [b, caja];
+  });
+  return [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Toca una categoría para ver sus servicios.'),
+    packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op), el('h2', {}, 'Todos los servicios')] : null, grupos];
 });
 
 PANTALLAS.manicurista = () => {
   pedirDispo();
   const op = (m, sub) => el('button', { class: 'op', on: ev => { if ((e.man && e.man.id) !== (m && m.id)) { e.fecha = ''; e.hora = null; } e.man = m; elegir(ev.currentTarget, sigue); } },
-    el('span', { class: 'inicial', 'aria-hidden': 'true' }, m ? m.nombre.charAt(0).toUpperCase() : '✦'), el('div', { class: 'cuerpo' }, el('b', {}, m ? m.nombre : 'Cualquiera'), sub && el('small', {}, sub)));
+    m && fotos[m.id] ? el('img', { src: fotos[m.id], alt: '', style: 'width:64px;height:64px;border-radius:50%;flex:none;object-fit:cover' }) : el('span', { class: 'inicial', 'aria-hidden': 'true', style: 'width:64px;height:64px;font-size:22px' }, m ? m.nombre.charAt(0).toUpperCase() : '✦'), el('div', { class: 'cuerpo' }, el('b', {}, m ? m.nombre : 'Cualquiera'), sub && el('small', {}, sub)));
   return [el('h1', {}, '¿Con quién?'), el('p', { class: 'bajada' }, 'Si te da igual, verás más horarios.'), op(null, 'La primera disponible'), mansSede().map(m => op(m))];
 };
 const libres = d => d[e.man ? e.man.id : ''] || {};
