@@ -36,6 +36,7 @@
 
   main { flex:1; display:flex; flex-direction:column; padding:14px 0 calc(28px + env(safe-area-inset-bottom)); animation:entra .32s cubic-bezier(.2,.8,.2,1); }
   main.vuelve { animation-name:vuelve; }
+  main.quieta { animation:none; }
   @keyframes entra { from { opacity:0; transform:translateX(22px); } }
   @keyframes vuelve { from { opacity:0; transform:translateX(-22px); } }
   h1 { font-size:30px; line-height:1.12; letter-spacing:-.6px; font-weight:700; margin:0 0 6px; text-wrap:balance; }
@@ -57,6 +58,27 @@
   .op.pack { background:var(--velo); border-color:var(--velo); }
   .op.pack small { color:#75545A; }
   .inicial { width:42px; height:42px; flex:none; border-radius:50%; display:grid; place-items:center; background:var(--velo); color:var(--rosa-hondo); font-weight:600; }
+
+  .saludo { display:flex; align-items:center; gap:12px; margin:0 0 22px; padding:14px 16px 14px 18px; border-radius:var(--radio); background:var(--velo); }
+  .saludo div { flex:1; min-width:0; } .saludo b { display:block; font-size:18px; letter-spacing:-.2px; } .saludo small { font-size:15px; color:#75545A; overflow-wrap:anywhere; }
+  .saludo button { flex:none; min-height:36px; padding:4px 14px; border-radius:99px; background:#fff; color:var(--rosa-hondo); font-size:15px; font-weight:600; }
+  .marca:has(+ .saludo) { padding-bottom:20px; }
+
+  .ico { flex:none; width:56px; height:56px; border-radius:16px; display:grid; place-items:center; background:var(--velo); color:var(--rosa-hondo); }
+  .pack .ico { background:#fff; }
+  .ico svg { width:36px; height:36px; }
+  .grupo { margin-bottom:10px; background:var(--carta); border:1.5px solid var(--linea); border-radius:var(--radio); overflow:hidden; scroll-margin-top:10px; transition:border-color .2s; }
+  .grupo > button { width:100%; display:flex; align-items:center; gap:14px; text-align:left; }
+  .grupo > button:focus-visible, .grupo .serv:focus-visible { outline-offset:-3px; }
+  .cab { min-height:84px; padding:13px 18px 13px 14px; transition:background .2s; }
+  .cab .cuerpo { flex:1; min-width:0; } .cab b { display:block; font-size:19px; font-weight:650; letter-spacing:-.3px; } .cab small { display:block; margin-top:2px; font-size:15px; color:var(--suave); }
+  .cab i { flex:none; width:11px; height:11px; margin-right:4px; border:solid var(--rosa); border-width:0 2.5px 2.5px 0; transform:translateY(-3px) rotate(45deg); transition:transform .25s; }
+  .abre { border-color:#D9A3AD; } .abre .cab { background:var(--rosa); color:#fff; } .abre .cab small { color:#FBE9EC; } .abre .cab i { border-color:#fff; transform:translateY(3px) rotate(225deg); } .abre .ico { background:#fff; }
+  .serv { width:100%; min-height:62px; display:flex; align-items:center; gap:14px; padding:11px 18px; text-align:left; border-top:1px solid var(--linea); }
+  .grupo .serv:first-of-type { border-top:0; } .serv:active,.serv.elegida { background:#FFF4F6; }
+  .serv span { flex:1; min-width:0; font-size:16px; line-height:1.3; } .serv small { display:block; font-size:14px; color:var(--suave); margin-top:1px; } .serv em { flex:none; font-style:normal; font-weight:600; font-size:16px; }
+  .guia { margin:0; padding:16px 18px; border-radius:var(--radio); background:var(--velo); font-size:16px; } .guia b { display:block; margin-bottom:4px; } .guia .btn { margin-top:12px; background:#fff; color:var(--rosa-hondo); min-height:48px; font-size:16px; }
+  .otras { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; } .otras > * { min-height:46px; padding:8px 12px; border-radius:14px; border:1.5px solid var(--linea); background:var(--carta); color:var(--rosa-hondo); font-size:15px; font-weight:600; display:grid; place-items:center; text-align:center; text-decoration:none; }
 
   .dias { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
   .dias span { text-align:center; font-size:13px; color:var(--suave); padding:4px 0; }
@@ -175,8 +197,18 @@ const may = s => s.charAt(0).toUpperCase() + s.slice(1);
 // ============ ESTADO ============
 let cfg = ls.get('cfg') || { sedes: [{ id: 'miraflores', nombre: 'Miraflores' }, { id: 'surco', nombre: 'Surco' }], servicios: [], manicuristas: [] };
 let cfgLista = null, dispo = null, dispoClave = '', reloj = null, sondeo = null;
-const yo = ls.get('yo') || {};
-const e = { paso: 'sede', sede: '', primera: null, nueva: false, telefono: yo.telefono || '', ig: yo.ig || '', nombre: yo.nombre || '', servicio: null, man: null, fecha: '', hora: null, reserva: null, idem: '' };
+let yo = ls.get('yo') || {};
+const limpiarIg = s => String(s || '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/^@/, '').replace(/[\/?].*$/, '');
+const igOk = s => /^[a-z0-9._]{1,30}$/.test(limpiarIg(s));
+const limpiarNombre = s => String(s || '').replace(/[^\p{L}\s.'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
+const link = new URLSearchParams(location.search), igLink = limpiarIg(link.get('ig') || link.get('u'));
+if (igOk(igLink)) {
+  if (yo.ig && yo.ig.replace(/^@/, '').toLowerCase() !== igLink) yo = {};
+  yo.ig = igLink;
+  if (link.get('n') && !yo.nombre) yo.nombre = limpiarNombre(link.get('n'));
+  ls.set('yo', yo);
+}
+const e = { paso: 'sede', sede: '', nueva: false, telefono: yo.telefono || '', ig: yo.ig || '', nombre: yo.nombre || '', servicio: null, man: null, fecha: '', hora: null, reserva: null, idem: '' };
 
 let fotos = ls.get('fotos') || {};
 function cargarCfg() {
@@ -185,6 +217,19 @@ function cargarCfg() {
   cfgLista.catch(() => {});
   return cfgLista;
 }
+/** Reconoce a la clienta por su Instagram: ¿es su primera visita? */
+let quien = Promise.resolve(), quienIg = '';
+function reconocer() {
+  const ig = limpiarIg(e.ig);
+  if (!igOk(ig)) { e.nueva = false; quienIg = ''; return (quien = Promise.resolve()); }
+  if (quienIg === ig) return quien;
+  quienIg = ig;
+  quien = api('clienta', { ig }, true).then(r => { if (quienIg !== ig) return; e.nueva = r.nueva; e.vista = ig; if (r.nombre && !e.nombre) e.nombre = r.nombre; })
+    .catch(err => { quienIg = ''; if (err.codigo === 'RED') throw err; e.nueva = false; });
+  quien.catch(() => {});
+  return quien;
+}
+function noSoyYo() { Object.assign(e, { ig: '', nombre: '', telefono: '', nueva: false, vista: '' }); quienIg = ''; ls.set('yo', null); }
 function pedirDispo(forzar) {
   const k = e.sede + '|' + e.servicio.id;
   if (!forzar && dispo && dispoClave === k && Date.now() - dispo.t < 90000) return dispo;
@@ -198,10 +243,10 @@ const mansSede = () => cfg.manicuristas.filter(m => m.sedes.includes(e.sede));
 const nombreSede = id => (cfg.sedes.find(s => s.id === id) || {}).nombre || id;
 
 // ============ NAVEGACIÓN ============
-const ORDEN = ['sede', 'primera', 'verificar', 'servicio', 'manicurista', 'fecha', 'hora', 'datos', 'pago', 'fin'];
+const ORDEN = ['sede', 'instagram', 'servicio', 'manicurista', 'fecha', 'hora', 'datos', 'pago', 'fin'];
 const PANTALLAS = {};
 function pasos() {
-  return ORDEN.filter(p => !(p === 'verificar' && e.primera === false) && !(p === 'manicurista' && e.sede && cfg.manicuristas.length && mansSede().length < 2) && !(p === 'pago' && e.servicio && !e.servicio.adelanto && !(e.reserva && e.reserva.adelanto)));
+  return ORDEN.filter(p => !(p === 'instagram' && e.paso !== 'instagram' && (e.sinIg || igOk(e.ig))) && !(p === 'manicurista' && e.sede && cfg.manicuristas.length && mansSede().length < 2) && !(p === 'pago' && e.servicio && !e.servicio.adelanto && !(e.reserva && e.reserva.adelanto)));
 }
 function ir(paso, vuelve) {
   clearInterval(reloj); clearInterval(sondeo);
@@ -218,6 +263,8 @@ function ir(paso, vuelve) {
   const h = m.querySelector('h1');
   if (h && paso !== 'sede') { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   if (!vuelve && history.state !== paso) history.pushState(paso, '');
+  // La dirección lleva la cita: si abre esta página en Safari o Chrome, ve lo mismo
+  history.replaceState(paso, '', paso === 'fin' && e.reserva && e.reserva.token ? '?cita=' + e.reserva.id + '&t=' + e.reserva.token : location.pathname);
 }
 function sigue() { const l = pasos(); ir(l[l.indexOf(e.paso) + 1]); }
 function atras() {
@@ -231,14 +278,14 @@ window.addEventListener('popstate', () => { if (e.paso !== 'sede') { atras(); hi
 
 function elegir(boton, fn) { boton.classList.add('elegida'); setTimeout(fn, 130); }
 function pintarResumen() {
-  const r = $('resumen'), i = ORDEN.indexOf(e.paso), c = [];
+  const r = $('resumen'), i = p => ORDEN.indexOf(e.paso) > ORDEN.indexOf(p), c = [];
   r.replaceChildren();
   if (e.paso === 'sede' || e.paso === 'pago' || e.paso === 'fin') return;
   if (e.sede) c.push([nombreSede(e.sede), 'sede']);
-  if (e.servicio && i > 3) c.push([e.servicio.nombre, 'servicio']);
-  if (e.man && i > 4) c.push([e.man.nombre, 'manicurista']);
-  if (e.fecha && i > 5) c.push([diaCorto(e.fecha), 'fecha']);
-  if (e.hora != null && i > 6) c.push([hora(e.hora), 'hora']);
+  if (e.servicio && i('servicio')) c.push([e.servicio.nombre, 'servicio']);
+  if (e.man && i('manicurista')) c.push([e.man.nombre, 'manicurista']);
+  if (e.fecha && i('fecha')) c.push([diaCorto(e.fecha), 'fecha']);
+  if (e.hora != null && i('hora')) c.push([hora(e.hora), 'hora']);
   c.forEach(([t, p]) => r.append(el('button', { on: () => ir(p, true), 'aria-label': 'Cambiar ' + t }, t)));
 }
 function espera(t) { return el('div', { class: 'espera' }, el('div', { class: 'gira' }), el('p', {}, t)); }
@@ -247,7 +294,7 @@ function falla(err, reintentar) { return [el('h1', {}, 'No se pudo cargar'), el(
 function conDatos(promesa, texto, pintar) {
   const paso = e.paso, caja = el('div', { style: 'display:contents' }, espera(texto));
   const intentar = p => p.then(d => { if (e.paso === paso) caja.replaceChildren(...[pintar(d)].flat(5).filter(Boolean)); })
-    .catch(err => { if (e.paso === paso) caja.replaceChildren(...falla(err, () => { caja.replaceChildren(espera(texto)); if (paso === 'servicio') cargarCfg(); ir(paso); })); });
+    .catch(err => { if (e.paso === paso) caja.replaceChildren(...falla(err, () => { caja.replaceChildren(espera(texto)); if (paso === 'servicio') { cargarCfg(); reconocer(); } ir(paso); })); });
   intentar(promesa());
   return caja;
 }
@@ -258,53 +305,80 @@ PANTALLAS.sede = () => {
   return [
     el('div', { class: 'marca' }, el('b', {}, 'Essence Studio'), el('span', {}, 'Miraflores y Surco, Lima')),
     viva && el('button', { class: 'op pack', on: () => { e.reserva = g; ir('fin'); } }, el('div', { class: 'cuerpo' }, el('b', {}, g.estado === 'PENDIENTE' ? 'Tu cita en revisión' : 'Tu próxima cita'), el('small', {}, diaCorto(lima(g.inicio).fecha) + ', ' + hora(lima(g.inicio).min) + ' · ' + nombreSede(g.sede)))),
+    saludo(),
     el('h1', {}, '¿En qué sede te atendemos?'),
     el('p', { class: 'bajada' }, 'Elige la que te quede más cerca.'),
-    cfg.sedes.map(s => el('button', { class: 'op', on: ev => { e.sede = s.id; e.man = null; e.fecha = ''; e.hora = null; elegir(ev.currentTarget, sigue); } }, el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.direccion && el('small', {}, s.direccion))))
+    cfg.sedes.map(s => el('button', { class: 'op', on: ev => { e.sede = s.id; e.sinIg = false; e.man = null; e.fecha = ''; e.hora = null; elegir(ev.currentTarget, sigue); } }, el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.direccion && el('small', {}, s.direccion), s.referencia && el('small', { style: 'color:var(--rosa-hondo)' }, 'Ref. ' + s.referencia))))
   ];
 };
+function saludo() {
+  if (!igOk(e.ig)) return null;
+  const n = limpiarNombre(e.nombre).split(' ')[0], coma = n ? ', ' + may(n.toLowerCase()) : '';
+  const t = e.vista !== limpiarIg(e.ig) ? 'Hola' + coma : e.nueva ? '¡Bienvenida' + coma + '!' : '¡Qué gusto verte otra vez' + coma + '!';
+  return el('div', { class: 'saludo' }, el('div', {}, el('b', {}, t), el('small', {}, '@' + limpiarIg(e.ig) + (e.vista === limpiarIg(e.ig) && e.nueva && cfg.servicios.some(s => s.solo_nuevas) ? '. Tienes packs de primera visita' : ''))),
+    el('button', { on: () => { noSoyYo(); repintarSede(); } }, 'No soy yo'));
+}
+function repintarSede() {
+  if (e.paso !== 'sede') return;
+  const m = $('main'); m.className = ''; m.style.animation = 'none'; m.replaceChildren(...PANTALLAS.sede().flat(5).filter(Boolean)); requestAnimationFrame(() => { m.style.animation = ''; m.className = 'quieta'; });
+}
 
-PANTALLAS.primera = () => [
-  el('h1', {}, '¿Es tu primera vez en Essence?'),
-  el('p', { class: 'bajada' }, 'Tenemos packs especiales para tu primera visita.'),
-  el('button', { class: 'op', on: ev => { e.primera = true; e.servicio = null; elegir(ev.currentTarget, sigue); } }, el('div', { class: 'cuerpo' }, el('b', {}, 'Sí, es mi primera vez'))),
-  el('button', { class: 'op', on: ev => { e.primera = false; e.nueva = false; e.servicio = null; elegir(ev.currentTarget, sigue); } }, el('div', { class: 'cuerpo' }, el('b', {}, 'No, ya me atendí antes')))
-];
+PANTALLAS.instagram = () => {
+  const b = el('button', { class: 'btn', type: 'submit' }, 'Continuar');
+  return el('form', { style: 'display:contents', noValidate: true, onsubmit: async ev => {
+    ev.preventDefault();
+    const v = $('ig').value;
+    if (!igOk(v)) { $('err').textContent = 'Escribe tu usuario tal como aparece en Instagram.'; $('ig').focus(); return; }
+    e.ig = limpiarIg(v); e.sinIg = false; e.servicio = null;
+    ls.set('yo', Object.assign(ls.get('yo') || {}, { ig: e.ig }));
+    ocupado(b, 'Un momento');
+    try { await reconocer(); ir('servicio'); if (!e.nueva) aviso('¡Qué gusto verte otra vez!'); }
+    catch (err) { e.ig = ''; libre(b); $('err').textContent = err.message; }
+  } },
+    el('h1', {}, '¡Bienvenida!'),
+    el('p', { class: 'bajada' }, 'Con tu Instagram te reconocemos y vemos si tienes un pack de primera visita.'),
+    el('label', {}, 'Tu usuario de Instagram', campoIg()),
+    el('p', { class: 'error', id: 'err', role: 'alert' }),
+    el('div', { class: 'pie' }, b, el('button', { class: 'btn tres', type: 'button', on: () => { e.ig = ''; e.nueva = false; e.sinIg = true; ir('servicio'); } }, 'No uso Instagram')));
+};
 
-const campoTel = () => el('input', { type: 'tel', id: 'tel', value: e.telefono, placeholder: '987 654 321', autocomplete: 'tel-national', inputMode: 'tel', maxLength: 20 });
+const campoTel = () => el('input', { type: 'tel', id: 'tel', name: 'tel', value: e.telefono, placeholder: '987 654 321', autocomplete: 'tel', inputMode: 'tel', maxLength: 20 });
 const campoIg = () => el('input', { type: 'text', id: 'ig', value: e.ig, placeholder: '@tuusuario', autocapitalize: 'none', autocomplete: 'off', spellcheck: false, maxLength: 60 });
+const pedirIg = () => el('label', {}, 'Instagram ', el('em', {}, '(opcional)'), campoIg());
+function bloqueIg() {
+  if (!e.ig) return pedirIg();
+  const caja = el('div', { class: 'ficha' }, el('div', {}, el('span', {}, 'Instagram'), el('b', {}, '@' + e.ig.replace(/^@/, '')),
+    el('button', { type: 'button', class: 'copiar', on: () => { noSoyYo(); $('tel').value = ''; if ($('nom')) $('nom').value = ''; caja.replaceWith(pedirIg()); $('ig').focus(); } }, 'No soy yo'), el('input', { type: 'hidden', id: 'ig', value: e.ig })));
+  return caja;
+}
 function leerContacto() {
   const t = $('tel').value.trim(), n = t.replace(/\D/g, '');
   if (!(/^(51)?9\d{8}$/.test(n) || (t[0] === '+' && n.length >= 8 && n.length <= 15))) { $('err').textContent = 'Revisa tu celular: deben ser 9 dígitos y empezar con 9.'; $('tel').focus(); return false; }
-  e.telefono = t; e.ig = $('ig').value.trim();
+  e.telefono = t; e.ig = limpiarIg($('ig').value);
   return true;
 }
 function ocupado(b, txt) { b.disabled = true; b.dataset.t = b.textContent; b.replaceChildren(el('span', { class: 'gira' }), txt); }
 function libre(b) { b.disabled = false; b.textContent = b.dataset.t; }
 
-PANTALLAS.verificar = () => {
-  const b = el('button', { class: 'btn', type: 'submit' }, 'Continuar');
-  return el('form', { style: 'display:contents', noValidate: true, onsubmit: async ev => {
-    ev.preventDefault();
-    if (!leerContacto()) return;
-    ocupado(b, 'Un momento');
-    try {
-      e.nueva = (await api('clienta', { telefono: e.telefono, ig: e.ig }, true)).nueva;
-      if (!e.nueva) { e.primera = false; aviso('¡Ya nos conocemos! Te mostramos todos los servicios.'); return ir('servicio'); }
-      sigue();
-    } catch (err) { libre(b); $('err').textContent = err.message; }
-  } },
-    el('h1', {}, '¡Bienvenida!'),
-    el('p', { class: 'bajada' }, 'Déjanos tu contacto para activar tu pack de primera visita.'),
-    el('label', {}, 'Celular', campoTel()),
-    el('label', {}, 'Instagram ', el('em', {}, '(opcional)'), campoIg()),
-    el('p', { class: 'error', id: 'err', role: 'alert' }),
-    el('div', { class: 'pie' }, b));
+// Íconos de las categorías, dibujados para Essence
+const TRAZO = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"', LLENO = 'fill="#E9A9B4" stroke="currentColor" stroke-width="2" stroke-linejoin="round"';
+const ICONOS = {
+  Packs: `<rect x="8" y="20" width="32" height="21" rx="3" ${TRAZO}/><rect x="5" y="13" width="38" height="8" rx="2.5" ${LLENO}/><path d="M24 13v28M24 13c-3-8-13-9-12-3 .4 3 6 3 12 3Zm0 0c3-8 13-9 12-3-.4 3-6 3-12 3Z" ${TRAZO}/>`,
+  Promos: `<path d="M25 6h14a3 3 0 0 1 3 3v14L23.500 41.500a3 3 0 0 1-4.200 0L6.500 28.700a3 3 0 0 1 0-4.200Z" ${LLENO}/><circle cx="34" cy="14" r="2.600" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="m17 30 10-8M18.500 22.500h.1M25.500 29.500h.1" ${TRAZO} style="stroke-width:2.600"/>`,
+  Manos: `<path d="M27 43V21a7.500 7.500 0 0 1 15 0v22" ${TRAZO}/><path d="M30.500 28.500V20a4 4 0 0 1 8 0v8.500a4 4 0 0 1-8 0Z" ${LLENO}/><rect x="6" y="25" width="15" height="17" rx="4" ${LLENO}/><path d="M10 25v-3h7v3M10.500 22 11.500 7.500a2 2 0 0 1 4 0L16.500 22" ${TRAZO}/>`,
+  Pies: `<path d="M17 21c5-3 13-1.500 15 5 1.500 5-2 7-3 11-.8 3.500-3 6-6.500 5.500-4-.6-4.500-4-4.500-8 0-5-5.500-10-1-13.500Z" ${LLENO}/><ellipse cx="14" cy="12.500" rx="3.800" ry="5" ${TRAZO}/><circle cx="22.500" cy="10.500" r="2.700" ${TRAZO}/><circle cx="29" cy="12" r="2.400" ${TRAZO}/><circle cx="34.300" cy="15.500" r="2.100" ${TRAZO}/><circle cx="37.800" cy="20.500" r="1.800" ${TRAZO}/>`,
+  Cabello: `<path d="M30 7a11 11 0 1 1-3 21.500L8 25V11l19-3.500A11 11 0 0 1 30 7Z" ${LLENO}/><circle cx="30" cy="18" r="4.500" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="m24 28 2 12.500a2 2 0 0 0 2 1.500h4a2 2 0 0 0 2-2.300L32.500 28.800M4 13v10" ${TRAZO}/>`,
+  'Pestañas y cejas': `<path d="M6 13C14 5 32 4 42 11c-10-3-26-2-36 2Z" ${LLENO}/><path d="M6 24c8 10 28 10 36 0M10 28.500l-4 5M17 31.500l-2.500 6M24 32.500V39M31 31.500l2.500 6M38 28.500l4 5" ${TRAZO}/>`,
+  Depilaciones: `<path d="M8 22h27v14a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6Z" ${TRAZO}/><path d="M6 17h31v5c0 2-3 2-3 0 0 5-5 5-5 0 0 9-6 9-6 1 0 4-5 4-5-1 0 2-12 3-12 0Z" ${LLENO}/><path d="m25 17 9-11.500a3 3 0 0 1 5 3.500l-5.500 8" ${TRAZO}/>`,
+  Otros: `<path d="M8 26h12v14a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2Z" ${TRAZO}/><path d="M10 26V13l8-6v19Z" ${LLENO}/><path d="M30 42V25h6v17ZM30 25l-2.500-8c0-6 3-7 5.500-11 2.500 4 5.500 5 5.500 11L36 25" ${TRAZO}/>`
 };
+const icono = n => el('span', { class: 'ico', 'aria-hidden': 'true' }, svg('<svg viewBox="0 0 48 48">' + ICONOS[n] + '</svg>'));
 
-PANTALLAS.servicio = () => conDatos(() => cfgLista, 'Cargando servicios', () => {
+PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 'Cargando servicios', () => {
   const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva), otros = cfg.servicios.filter(s => !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length));
-  const op = s => el('button', { class: 'op' + (s.solo_nuevas ? ' pack' : ''), on: ev => { if (!e.servicio || e.servicio.id !== s.id) { e.fecha = ''; e.hora = null; } e.servicio = s; pedirDispo(true); elegir(ev.currentTarget, sigue); } },
+  const tomar = s => ev => { if (!e.servicio || e.servicio.id !== s.id) { e.fecha = ''; e.hora = null; } e.servicio = s; pedirDispo(true); elegir(ev.currentTarget, sigue); };
+  const fila = s => el('button', { class: 'serv' + (e.servicio && e.servicio.id === s.id ? ' elegida' : ''), on: tomar(s) }, el('span', {}, s.nombre, el('small', {}, [s.descripcion, dura(s.duracion)].filter(Boolean).join(' · '))), s.precio ? el('em', { class: 'num' }, soles(s.precio)) : null);
+  const op = s => el('button', { class: 'op pack', on: tomar(s) }, icono('Packs'),
     el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.descripcion && el('small', {}, s.descripcion), el('small', {}, dura(s.duracion))), s.precio ? el('div', { class: 'precio num' }, soles(s.precio)) : null);
   if (!packs.length && !otros.length) return [el('h1', {}, 'Pronto abrimos la agenda'), el('p', { class: 'bajada' }, 'Todavía no hay servicios para reservar en línea. Escríbenos y te agendamos.'), contacto('Hola, quiero reservar una cita')];
   // Categorías que ve la clienta, en este orden. Lo que no calce va a "Otros".
@@ -313,13 +387,14 @@ PANTALLAS.servicio = () => conDatos(() => cfgLista, 'Cargando servicios', () => 
   const grupos = CATS.map(([n]) => {
     const l = otros.filter(s => cat(s) === n);
     if (!l.length) return null;
-    const min = Math.min(...l.map(s => s.precio || Infinity)), signo = el('span', { 'aria-hidden': 'true', style: 'flex:none;font-size:26px;font-weight:400;line-height:1;color:var(--rosa)' });
-    const caja = el('div', { style: 'padding:0 0 10px 14px' }, l.map(op));
-    const b = el('button', { class: 'op', on: () => abrir.forEach(f => f(n)) }, el('div', { class: 'cuerpo' }, el('b', {}, n), el('small', {}, l.length + (l.length === 1 ? ' servicio' : ' servicios') + (min < Infinity ? ', desde ' + soles(min) : ''))), signo);
-    const ver = si => { caja.hidden = !si; signo.textContent = si ? '−' : '+'; b.setAttribute('aria-expanded', String(si)); };
-    abrir.push(x => { const si = x === n && caja.hidden; ver(si); if (si) setTimeout(() => b.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); });
+    const min = Math.min(...l.map(s => s.precio || Infinity));
+    const lista = el('div', {}, l.map(fila));
+    const b = el('button', { class: 'cab', on: () => abrir.forEach(f => f(n)) }, icono(n), el('div', { class: 'cuerpo' }, el('b', {}, n), el('small', {}, l.length + (l.length === 1 ? ' servicio' : ' servicios') + (min < Infinity ? ', desde ' + soles(min) : ''))), el('i', { 'aria-hidden': 'true' }));
+    const g = el('div', { class: 'grupo' }, b, lista);
+    const ver = si => { lista.hidden = !si; g.classList.toggle('abre', si); b.setAttribute('aria-expanded', String(si)); };
+    abrir.push(x => { const si = x === n && lista.hidden; ver(si); if (si) setTimeout(() => g.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); });
     ver(!!e.servicio && !e.servicio.solo_nuevas && cat(e.servicio) === n);
-    return [b, caja];
+    return g;
   });
   return [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Toca una categoría para ver sus servicios.'),
     packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op), el('h2', {}, 'Todos los servicios')] : null, grupos];
@@ -359,9 +434,9 @@ PANTALLAS.datos = () => {
   return el('form', { style: 'display:contents', noValidate: true, onsubmit: ev => { ev.preventDefault(); reservar(b); } },
     el('h1', {}, 'Tus datos'),
     el('p', { class: 'bajada' }, s.adelanto ? 'Para confirmar pedimos un adelanto de ' + soles(s.adelanto) + '.' : 'Con esto queda lista tu cita.'),
-    el('label', {}, 'Nombre', el('input', { type: 'text', id: 'nom', value: e.nombre, placeholder: 'Nombre y apellido', autocomplete: 'name', maxLength: 50 })),
+    el('label', {}, 'Nombre y apellido', el('input', { type: 'text', id: 'nom', name: 'name', value: limpiarNombre(e.nombre), placeholder: 'Como te llamas', autocomplete: 'name', autocapitalize: 'words', maxLength: 50 })),
     el('label', {}, 'Celular', campoTel()),
-    el('label', {}, 'Instagram ', el('em', {}, '(opcional)'), campoIg()),
+    bloqueIg(),
     el('p', { class: 'error', id: 'err', role: 'alert' }),
     el('div', { class: 'pie' }, b));
 };
@@ -378,7 +453,7 @@ async function reservar(b) {
     ir(e.reserva.estado === 'RETENIDA' ? 'pago' : 'fin');
   } catch (err) {
     if (err.codigo === 'OCUPADO') { aviso(err.message); e.hora = null; pedirDispo(true); return ir('hora', true); }
-    if (err.codigo === 'NO_NUEVA') { aviso(err.message); e.nueva = false; e.primera = false; e.servicio = null; return ir('servicio', true); }
+    if (err.codigo === 'NO_NUEVA') { aviso(err.message); e.nueva = false; e.servicio = null; return ir('servicio', true); }
     libre(b); $('err').textContent = err.message;
   }
 }
@@ -426,10 +501,11 @@ PANTALLAS.pago = () => {
       libre(b); archivo.disabled = false; if ($('err')) $('err').textContent = err.message;
     } finally { $('atras').disabled = false; }
   };
-  const num = (t, n) => n && el('div', {}, el('span', {}, t), el('b', { class: 'num' }, n), el('button', { class: 'copiar', type: 'button', 'aria-label': 'Copiar número de ' + t, on: ev => copiar(n.replace(/\s/g, ''), ev.currentTarget) }, 'Copiar'));
+  const cuentas = p.cuentas || [{ numero: p.yape || p.plin, titular: p.titular }];
+  const cuenta = (c, i) => [i ? el('h2', { style: 'margin:0 0 8px' }, 'O también puedes pagar a') : null, el('div', { class: 'ficha' }, el('div', {}, el('span', {}, 'Plin / Yape'), el('b', { class: 'num' }, c.numero), el('button', { class: 'copiar', type: 'button', 'aria-label': 'Copiar el número de ' + c.titular, on: ev => copiar(c.numero.replace(/\s/g, ''), ev.currentTarget) }, 'Copiar')), el('div', {}, el('span', {}, 'A nombre de'), el('b', {}, c.titular || '')))];
   return [
     el('div', { class: 'monto' }, el('h1', { style: 'font-size:17px;letter-spacing:0;font-weight:600' }, 'Adelanto para confirmar'), el('b', { class: 'num' }, soles(r.adelanto)), tiempo),
-    el('div', { class: 'ficha' }, num('Yape', p.yape), num('Plin', p.plin), el('div', {}, el('span', {}, 'A nombre de'), el('b', {}, p.titular || ''))),
+    cuentas.map(cuenta),
     r.precio > r.adelanto && el('label', { style: 'display:flex;align-items:center;gap:12px;min-height:44px' }, el('input', { type: 'checkbox', id: 'total', style: 'width:24px;height:24px;margin:0;flex:none;accent-color:#B4586B' }), 'Pagué el total del servicio: ' + soles(r.precio)),
     subir, el('p', { class: 'error', id: 'err', role: 'alert', style: 'margin-top:10px' }),
     el('div', { class: 'pie' }, b)
@@ -471,27 +547,56 @@ PANTALLAS.fin = () => {
       el('div', {}, el('span', {}, 'Manicurista'), el('b', {}, r.manicurista)),
       r.pagado ? el('div', {}, el('span', {}, 'Adelanto'), el('b', {}, r.pagado === 'total' ? 'Pagado completo' : soles(r.pagado) + (r.precio > r.pagado ? ', te falta ' + soles(r.precio - r.pagado) : ''))) : null),
     el('div', { class: 'pie' },
-      !pend && el('button', { class: 'btn', on: () => aCalendario(r) }, 'Agregar a mi calendario'),
+      !pend && botonCalendario(r),
       contacto(texto),
       el('button', { class: 'btn tres', on: nueva }, 'Hacer otra reserva'))
   ];
 };
 const dir = s => (cfg.sedes.find(x => x.id === s) || {}).direccion || '';
 function contacto(texto) {
-  const w = (cfg.whatsapp || '').replace(/\D/g, ''), i = (cfg.instagram || '').replace(/^@/, '');
+  const w = (cfg.whatsapp || '').replace(/\D/g, ''), i = limpiarIg(cfg.instagram);
   const caja = el('div', { style: 'display:grid;gap:10px' });
   if (w) caja.append(el('a', { class: 'btn dos', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + (w.length === 9 ? '51' + w : w) + '?text=' + encodeURIComponent(texto) }, 'Escribir por WhatsApp'));
   if (i) caja.append(el('a', { class: 'btn dos', target: '_blank', rel: 'noopener', href: 'https://ig.me/m/' + encodeURIComponent(i) }, 'Escribir por Instagram'));
   return caja.childElementCount ? caja : null;
 }
-function aCalendario(r) {
+// ============ CALENDARIO DEL TELÉFONO ============
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), ANDROID = /Android/.test(UA);
+const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|Barcelona|TikTok|musical_ly|Line\//.test(UA) || (IOS && navigator.standalone);
+function botonCalendario(r) {
   const z = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ''), tit = 'Essence Studio: ' + r.servicio, lug = ['Essence Studio ' + nombreSede(r.sede), dir(r.sede)].filter(Boolean).join(', ');
-  if (/iPhone|iPad|Macintosh/.test(navigator.userAgent)) {
-    const esc = s => s.replace(/([\\;,])/g, '\\$1');
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Essence Studio//Reservas//ES', 'BEGIN:VEVENT', 'UID:' + r.id + '@essence', 'DTSTAMP:' + z(Date.now()), 'DTSTART:' + z(r.inicio), 'DTEND:' + z(r.fin), 'SUMMARY:' + esc(tit), 'LOCATION:' + esc(lug), 'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(tit), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    const u = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), a = el('a', { href: u, download: 'cita-essence.ics' });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
-  } else window.open('https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: tit, dates: z(r.inicio) + '/' + z(r.fin), location: lug }), '_blank', 'noopener');
+  const google = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: tit, dates: z(r.inicio) + '/' + z(r.fin), location: lug, ctz: 'America/Lima' });
+  const outlook = 'https://outlook.live.com/calendar/0/deeplink/compose?' + new URLSearchParams({ path: '/calendar/action/compose', rru: 'addevent', subject: tit, startdt: new Date(r.inicio).toISOString(), enddt: new Date(r.fin).toISOString(), location: lug });
+  const servidor = window.API_URL + '?' + new URLSearchParams({ action: 'ics', id: r.id, t: r.token });
+  const intento = u => 'intent://' + u.replace(/^https:\/\//, '') + '#Intent;scheme=https;S.browser_fallback_url=' + encodeURIComponent(u) + ';end';
+  const esc = s => s.replace(/([\\;,])/g, '\\$1');
+  const archivo = () => {
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Essence Studio//Reservas//ES', 'METHOD:PUBLISH', 'BEGIN:VEVENT', 'UID:' + r.id + '@essence', 'DTSTAMP:' + z(Date.now()), 'DTSTART:' + z(r.inicio), 'DTEND:' + z(r.fin), 'SUMMARY:' + esc(tit), 'LOCATION:' + esc(lug), 'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(tit), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const u = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' })), a = el('a', { href: u, download: 'cita-essence.ics' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
+  };
+  const extra = el('div', { style: 'display:grid;gap:10px' });
+  const guia = () => { if (extra.querySelector('.guia')) return; extra.prepend(el('div', { class: 'guia', role: 'status' }, el('b', {}, 'Un paso más'), 'Instagram no deja abrir el calendario desde aquí. Toca los tres puntos ⋯ de arriba y elige “Abrir en el navegador”. Verás esta misma cita con el botón listo.',
+    el('button', { class: 'btn', on: ev => { const b = ev.currentTarget; copiar(location.href, b); setTimeout(() => { b.textContent = 'Copiar enlace de mi cita'; }, 1900); } }, 'Copiar enlace de mi cita'))); };
+  /** Sale de Instagram; si en 2,5 s la página sigue a la vista, explica cómo hacerlo a mano */
+  const salir = fn => { let salio = false; const m = () => { salio = true; }; ['pagehide', 'blur'].forEach(x => window.addEventListener(x, m, { once: true })); document.addEventListener('visibilitychange', m, { once: true }); try { fn(); } catch (x) {} setTimeout(() => { if (!salio) guia(); }, 2500); };
+  const opciones = () => {
+    if (extra.querySelector('.otras')) return;
+    const texto = tit + '\n' + may(diaTxt(lima(r.inicio).fecha)) + ', ' + hora(lima(r.inicio).min) + '\n' + lug;
+    extra.append(el('div', { class: 'otras' }, el('a', { href: ANDROID && EN_APP ? intento(google) : google, target: ANDROID && EN_APP ? null : '_blank', rel: 'noopener' }, 'Google Calendar'), el('a', { href: outlook, target: '_blank', rel: 'noopener' }, 'Outlook'),
+      el('button', { on: () => { if (EN_APP) location.href = servidor; else archivo(); } }, 'Apple u otro (.ics)'), el('button', { on: ev => { const b = ev.currentTarget; copiar(texto, b); setTimeout(() => { b.textContent = 'Copiar datos'; }, 1900); } }, 'Copiar datos')));
+  };
+  const principal = () => {
+    opciones();
+    if (IOS) {
+      if (EN_APP) return salir(() => window.open('x-safari-' + location.href, '_blank'));
+      if (/CriOS|FxiOS|EdgiOS|OPiOS|OPT\//.test(UA)) { location.href = servidor; return; }   // estos solo aceptan el archivo desde un servidor
+      return archivo();
+    }
+    if (ANDROID && EN_APP) return salir(() => { location.href = intento(google); });
+    window.open(google, '_blank') || (location.href = google);
+  };
+  return [el('button', { class: 'btn', on: principal }, 'Agregar a mi calendario'), extra];
 }
 function refrescar() {
   const r = e.reserva, antes = r.estado;
@@ -499,15 +604,20 @@ function refrescar() {
 }
 function nueva() {
   e.reserva = null;
-  Object.assign(e, { sede: '', primera: null, nueva: false, servicio: null, man: null, fecha: '', hora: null, idem: '' });
+  Object.assign(e, { sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '' });
   ir('sede', true);
 }
 
 // ============ INICIO ============
 (async function () {
-  history.replaceState('sede', '');
+  const cita = link.get('cita'), tk = link.get('t');
+  history.replaceState('sede', '', location.pathname);
   if (!/^https?:/.test(window.API_URL || '')) { $('main').replaceChildren(el('h1', {}, 'Falta conectar la app'), el('p', { class: 'bajada' }, 'Pega la URL del Apps Script en config.js.')); return; }
   const c = cargarCfg(), g = ls.get('reserva');
+  if (cita && tk) {                                            // enlace a una cita ya hecha (por ejemplo, abierta en Safari)
+    $('main').replaceChildren(espera('Buscando tu cita'));
+    try { const j = await api('estado', { id: cita, token: tk }, true); await c.catch(() => {}); if (j.reserva.estado !== 'RETENIDA' && j.reserva.estado !== 'EXPIRADA') { e.reserva = { token: tk }; guardar(j.reserva); return ir('fin'); } } catch (x) { aviso(x.message); }
+  }
   // Al volver de Yape el teléfono puede recargar la página: se retoma el pago donde estaba
   if (g && g.estado === 'RETENIDA' && Date.now() - g.desfase < g.expira + 3600000 && g.inicio > Date.now()) {
     $('main').replaceChildren(espera('Retomando tu reserva'));
@@ -523,7 +633,7 @@ function nueva() {
     } catch (x) { ls.set('reserva', null); e.reserva = null; e.sede = ''; e.servicio = null; }
   }
   ir('sede');
-  c.then(() => { if (e.paso === 'sede') { const m = $('main'); m.className = ''; m.style.animation = 'none'; m.replaceChildren(...PANTALLAS.sede().flat(5).filter(Boolean)); m.style.animation = ''; } }).catch(() => {});
+  Promise.allSettled([c, reconocer()]).then(repintarSede);
   if (g && g.estado === 'PENDIENTE') { e.reserva = g; refrescar().then(() => { if (e.paso === 'sede') ir('sede', true); }); }
 })();
 </script>
