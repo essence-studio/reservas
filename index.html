@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reserva tu cita · Essence Studio</title>
+<meta name="description" content="Agenda tu cita de uñas en Essence Studio, Miraflores o Surco.">
+<meta name="theme-color" content="#FDF8F8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Essence">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<style>
+  :root { --fondo:#FDF8F8; --carta:#fff; --rosa:#B4586B; --rosa-hondo:#994558; --velo:#F8E6E8; --linea:#EFE3E4; --gris:#F3F1F2; --texto:#1D1D1F; --suave:#6E6A6C; --radio:18px; }
+  *,*::before,*::after { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { background:var(--fondo); }
+  body { margin:0; color:var(--texto); background:var(--fondo); font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  button,input { font:inherit; color:inherit; }
+  button { cursor:pointer; border:0; background:none; }
+  [hidden] { display:none !important; }
+  :focus-visible { outline:3px solid var(--rosa); outline-offset:2px; }
+  .marco { max-width:480px; min-height:100vh; min-height:100dvh; margin:0 auto; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 20px 0; }
+
+  .barra { display:flex; align-items:center; gap:12px; height:56px; }
+  .atras { width:44px; height:44px; margin-left:-12px; display:grid; place-items:center; border-radius:50%; color:var(--rosa); }
+  .atras:active { background:var(--velo); }
+  .avance { flex:1; height:6px; border-radius:6px; background:var(--velo); overflow:hidden; }
+  .avance i { display:block; height:100%; border-radius:6px; background:var(--rosa); transition:width .45s cubic-bezier(.3,.8,.3,1); }
+  .barra .hueco { width:32px; }
+
+  .resumen { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 4px; }
+  .resumen button { min-height:32px; padding:4px 12px; border-radius:99px; background:var(--velo); color:var(--rosa-hondo); font-size:14px; font-weight:500; }
+
+  main { flex:1; display:flex; flex-direction:column; padding:14px 0 calc(28px + env(safe-area-inset-bottom)); animation:entra .32s cubic-bezier(.2,.8,.2,1); }
+  main.vuelve { animation-name:vuelve; }
+  @keyframes entra { from { opacity:0; transform:translateX(22px); } }
+  @keyframes vuelve { from { opacity:0; transform:translateX(-22px); } }
+  h1 { font-size:30px; line-height:1.12; letter-spacing:-.6px; font-weight:700; margin:0 0 6px; text-wrap:balance; }
+  h1:focus-visible { outline:none; }
+  .bajada { color:var(--suave); margin:0 0 22px; }
+  h2 { font-size:15px; font-weight:600; color:var(--suave); margin:22px 0 10px; }
+  h2:first-child,.bajada + h2 { margin-top:0; }
+
+  .marca { padding:34px 0 26px; text-align:center; color:var(--rosa); }
+  .marca b { display:block; font-size:34px; font-weight:700; letter-spacing:-.8px; }
+  .marca span { font-size:15px; color:var(--suave); }
+
+  .op { width:100%; display:flex; align-items:center; gap:14px; text-align:left; min-height:72px; padding:16px 18px; margin-bottom:10px; background:var(--carta); border:1.5px solid var(--linea); border-radius:var(--radio); transition:transform .14s, border-color .14s, background .14s; }
+  .op:active,.op.elegida { transform:scale(.985); border-color:var(--rosa); background:#FFF9FA; }
+  .op .cuerpo { flex:1; min-width:0; }
+  .op b { display:block; font-weight:600; font-size:18px; letter-spacing:-.2px; }
+  .op small { display:block; font-size:15px; color:var(--suave); margin-top:2px; }
+  .op .precio { font-weight:600; font-size:18px; white-space:nowrap; }
+  .op.pack { background:var(--velo); border-color:var(--velo); }
+  .op.pack small { color:#75545A; }
+  .inicial { width:42px; height:42px; flex:none; border-radius:50%; display:grid; place-items:center; background:var(--velo); color:var(--rosa-hondo); font-weight:600; }
+
+  .dias { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .dias span { text-align:center; font-size:13px; color:var(--suave); padding:4px 0; }
+  .dias button { aspect-ratio:1; max-height:58px; width:100%; border-radius:50%; font-size:18px; font-weight:600; background:var(--velo); color:var(--rosa-hondo); transition:transform .14s; }
+  .dias button:active,.dias button.elegida { background:var(--rosa); color:#fff; transform:scale(.94); }
+  .dias button:disabled { background:none; color:#B9B2B4; font-weight:400; cursor:default; transform:none; }
+
+  .horas { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .horas button { min-height:52px; border-radius:14px; background:var(--carta); border:1.5px solid var(--linea); font-weight:600; transition:transform .14s; }
+  .horas button:active,.horas button.elegida { background:var(--rosa); border-color:var(--rosa); color:#fff; transform:scale(.96); }
+
+  label { display:block; font-size:15px; font-weight:500; margin:0 0 16px; }
+  label em { font-style:normal; font-weight:400; color:var(--suave); }
+  input[type=text],input[type=tel] { display:block; width:100%; height:56px; margin-top:6px; padding:0 16px; font-size:18px; background:var(--carta); border:1.5px solid var(--linea); border-radius:14px; }
+  input:focus { outline:none; border-color:var(--rosa); box-shadow:0 0 0 4px var(--velo); }
+  .nota { font-size:15px; color:var(--suave); margin:0 0 16px; }
+  .error { min-height:22px; margin:0 0 10px; font-size:15px; color:#B3261E; }
+
+  .pie { margin-top:auto; padding-top:18px; display:grid; gap:10px; }
+  .btn { width:100%; min-height:56px; padding:14px 20px; border-radius:99px; background:var(--rosa); color:#fff; font-size:18px; font-weight:600; text-align:center; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:10px; transition:transform .14s, opacity .2s; }
+  .btn:active { transform:scale(.98); }
+  .btn.dos { background:var(--velo); color:var(--rosa-hondo); }
+  .btn.tres { background:none; color:var(--rosa); min-height:48px; font-weight:500; }
+  .btn:disabled { opacity:.45; cursor:default; }
+
+  .ficha { background:var(--carta); border:1.5px solid var(--linea); border-radius:var(--radio); padding:4px 18px; margin:0 0 16px; }
+  .ficha div { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:13px 0; border-bottom:1px solid var(--linea); }
+  .ficha div:last-child { border:0; }
+  .ficha span { color:var(--suave); font-size:15px; flex:none; }
+  .ficha b { font-weight:600; text-align:right; min-width:0; overflow-wrap:anywhere; }
+  .copiar { flex:none; min-height:36px; padding:4px 14px; border-radius:99px; background:var(--velo); color:var(--rosa-hondo); font-size:15px; font-weight:600; }
+  .num { font-variant-numeric:tabular-nums; }
+
+  .monto { text-align:center; padding:6px 0 18px; }
+  .monto b { display:block; font-size:56px; line-height:1.05; letter-spacing:-2px; font-weight:700; }
+  .monto span { color:var(--suave); font-size:15px; }
+  .subir { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:112px; margin:0; padding:16px; border:1.5px dashed #D9B4BB; border-radius:var(--radio); background:#FFF9FA; color:var(--rosa-hondo); font-size:17px; font-weight:600; text-align:center; cursor:pointer; }
+  .subir small { color:var(--suave); font-weight:400; font-size:15px; }
+  .subir img { max-height:210px; max-width:100%; border-radius:12px; }
+  .subir input { position:absolute; width:1px; height:1px; opacity:0; }
+  .subir:focus-within { outline:3px solid var(--rosa); outline-offset:2px; }
+
+  .centro { text-align:center; padding:26px 0 20px; }
+  .sello { width:84px; height:84px; margin:0 auto 20px; border-radius:50%; background:var(--velo); display:grid; place-items:center; color:var(--rosa); }
+  .sello svg path { stroke-dasharray:60; animation:trazo .6s .15s ease-out backwards; }
+  @keyframes trazo { from { stroke-dashoffset:60; } to { stroke-dashoffset:0; } }
+  .gira { width:26px; height:26px; border-radius:50%; border:3px solid currentColor; border-right-color:transparent; animation:gira .8s linear infinite; }
+  .btn .gira { width:20px; height:20px; border-width:2.5px; }
+  @keyframes gira { to { transform:rotate(1turn); } }
+  .espera { flex:1; display:grid; place-content:center; justify-items:center; gap:14px; color:var(--rosa); min-height:220px; }
+  .espera p { margin:0; color:var(--suave); }
+  .aviso { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translate(-50%,120px); width:max-content; max-width:calc(100% - 40px); padding:13px 20px; border-radius:16px; background:#2C2426; color:#fff; font-size:15px; text-align:center; opacity:0; transition:.35s; pointer-events:none; }
+  .aviso.ve { transform:translate(-50%,0); opacity:1; }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+</style>
+</head>
+<body>
+<div class="marco">
+  <div class="barra" id="barra" hidden>
+    <button class="atras" id="atras" aria-label="Atrás"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg></button>
+    <div class="avance" role="progressbar" aria-label="Avance de tu reserva" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <div class="hueco"></div>
+  </div>
+  <div class="resumen" id="resumen"></div>
+  <main id="main"></main>
+</div>
+<div class="aviso" id="aviso" role="status"></div>
+
+<script src="config.js"></script>
+<script>
+'use strict';
+// ============ BASE ============
+const $ = id => document.getElementById(id);
+const LIMA = 5 * 3600000;
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const ls = { get(k) { try { return JSON.parse(localStorage.getItem('essence_' + k)); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('essence_' + k) : localStorage.setItem('essence_' + k, JSON.stringify(v)); } catch (e) {} } };
+
+function el(tag, props, ...hijos) {
+  const n = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => {
+    if (v == null || v === false) return;
+    if (k === 'on') n.addEventListener('click', v); else if (k === 'class') n.className = v; else if (k in n && k !== 'list') n[k] = v; else n.setAttribute(k, v);
+  });
+  n.append(...hijos.flat(5).filter(h => h != null && h !== false));
+  return n;
+}
+function svg(html) { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstChild; }
+let avisoT;
+function aviso(t) { $('aviso').textContent = t; $('aviso').classList.add('ve'); clearTimeout(avisoT); avisoT = setTimeout(() => $('aviso').classList.remove('ve'), 3800); }
+
+async function api(action, datos, post, ms) {
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), ms || 35000);
+  try {
+    const r = post
+      ? await fetch(window.API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action }, datos)), signal: ctrl.signal })
+      : await fetch(window.API_URL + '?' + new URLSearchParams(Object.assign({ action }, datos)), { cache: 'no-store', signal: ctrl.signal });
+    const j = await r.json();
+    if (!j.ok) throw Object.assign(new Error(j.error || 'Algo falló. Intenta otra vez.'), { codigo: j.codigo });
+    return j;
+  } catch (e) {
+    if (e.codigo) throw e;
+    throw Object.assign(new Error('No hay conexión con el salón. Revisa tu internet e intenta otra vez.'), { codigo: 'RED' });
+  } finally { clearTimeout(t); }
+}
+
+const hora = m => (Math.floor(m / 60) % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (m < 720 ? ' am' : ' pm');
+const deFecha = f => new Date(f + 'T00:00:00Z');
+const diaTxt = f => { const d = deFecha(f); return DIAS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()]; };
+const diaCorto = f => { const d = deFecha(f); return DIAS[d.getUTCDay()].slice(0, 3) + ' ' + d.getUTCDate() + ' ' + MESES[d.getUTCMonth()].slice(0, 3); };
+const lima = ms => { const d = new Date(ms - LIMA); return { fecha: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+const dura = m => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''));
+const soles = n => 'S/\u00a0' + (Number.isInteger(n) ? n : n.toFixed(2));
+const may = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ============ ESTADO ============
+let cfg = ls.get('cfg') || { sedes: [{ id: 'miraflores', nombre: 'Miraflores' }, { id: 'surco', nombre: 'Surco' }], servicios: [], manicuristas: [] };
+let cfgLista = null, dispo = null, dispoClave = '', reloj = null, sondeo = null;
+const yo = ls.get('yo') || {};
+const e = { paso: 'sede', sede: '', primera: null, nueva: false, telefono: yo.telefono || '', ig: yo.ig || '', nombre: yo.nombre || '', servicio: null, man: null, fecha: '', hora: null, reserva: null, idem: '' };
+
+function cargarCfg() {
+  cfgLista = api('config').then(c => { cfg = c; ls.set('cfg', c); return c; });
+  cfgLista.catch(() => {});
+  return cfgLista;
+}
+function pedirDispo(forzar) {
+  const k = e.sede + '|' + e.servicio.id;
+  if (!forzar && dispo && dispoClave === k && Date.now() - dispo.t < 90000) return dispo;
+  dispoClave = k;
+  dispo = api('disponibilidad', { sede: e.sede, servicio: e.servicio.id }).then(r => r.libres);
+  dispo.t = Date.now();
+  dispo.catch(() => { if (dispoClave === k) dispo = null; });
+  return dispo;
+}
+const mansSede = () => cfg.manicuristas.filter(m => m.sedes.includes(e.sede));
+const nombreSede = id => (cfg.sedes.find(s => s.id === id) || {}).nombre || id;
+
+// ============ NAVEGACIÓN ============
+const ORDEN = ['sede', 'primera', 'verificar', 'servicio', 'manicurista', 'fecha', 'hora', 'datos', 'pago', 'fin'];
+const PANTALLAS = {};
+function pasos() {
+  return ORDEN.filter(p => !(p === 'verificar' && e.primera === false) && !(p === 'manicurista' && e.sede && cfg.manicuristas.length && mansSede().length < 2) && !(p === 'pago' && e.servicio && !e.servicio.adelanto && !(e.reserva && e.reserva.adelanto)));
+}
+function ir(paso, vuelve) {
+  clearInterval(reloj); clearInterval(sondeo);
+  e.paso = paso;
+  const l = pasos(), i = Math.max(0, l.indexOf(paso)), pct = Math.round(i / (l.length - 1) * 100);
+  $('barra').hidden = paso === 'sede' || paso === 'fin';
+  document.querySelector('.avance i').style.width = pct + '%';
+  document.querySelector('.avance').setAttribute('aria-valuenow', pct);
+  pintarResumen();
+  const m = $('main');
+  m.className = ''; void m.offsetWidth; m.className = vuelve ? 'vuelve' : 'entra';
+  m.replaceChildren(...[PANTALLAS[paso]()].flat(5).filter(Boolean));
+  window.scrollTo(0, 0);
+  const h = m.querySelector('h1');
+  if (h && paso !== 'sede') { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  if (!vuelve && history.state !== paso) history.pushState(paso, '');
+}
+function sigue() { const l = pasos(); ir(l[l.indexOf(e.paso) + 1]); }
+function atras() {
+  if (e.paso === 'fin') return nueva();
+  if (e.paso === 'pago') { soltar(); return ir('hora', true); }
+  const l = pasos(), i = l.indexOf(e.paso);
+  if (i > 0) ir(l[i - 1], true);
+}
+$('atras').onclick = atras;
+window.addEventListener('popstate', () => { if (e.paso !== 'sede') { atras(); history.pushState(e.paso, ''); } });
+
+function elegir(boton, fn) { boton.classList.add('elegida'); setTimeout(fn, 130); }
+function pintarResumen() {
+  const r = $('resumen'), i = ORDEN.indexOf(e.paso), c = [];
+  r.replaceChildren();
+  if (e.paso === 'sede' || e.paso === 'pago' || e.paso === 'fin') return;
+  if (e.sede) c.push([nombreSede(e.sede), 'sede']);
+  if (e.servicio && i > 3) c.push([e.servicio.nombre, 'servicio']);
+  if (e.man && i > 4) c.push([e.man.nombre, 'manicurista']);
+  if (e.fecha && i > 5) c.push([diaCorto(e.fecha), 'fecha']);
+  if (e.hora != null && i > 6) c.push([hora(e.hora), 'hora']);
+  c.forEach(([t, p]) => r.append(el('button', { on: () => ir(p, true), 'aria-label': 'Cambiar ' + t }, t)));
+}
+function espera(t) { return el('div', { class: 'espera' }, el('div', { class: 'gira' }), el('p', {}, t)); }
+function falla(err, reintentar) { return [el('h1', {}, 'No se pudo cargar'), el('p', { class: 'bajada' }, err.message), el('div', { class: 'pie' }, el('button', { class: 'btn', on: reintentar }, 'Reintentar'))]; }
+/** Pinta "cargando" y luego el contenido, salvo que ya se haya cambiado de pantalla */
+function conDatos(promesa, texto, pintar) {
+  const paso = e.paso, caja = el('div', { style: 'display:contents' }, espera(texto));
+  const intentar = p => p.then(d => { if (e.paso === paso) caja.replaceChildren(...[pintar(d)].flat(5).filter(Boolean)); })
+    .catch(err => { if (e.paso === paso) caja.replaceChildren(...falla(err, () => { caja.replaceChildren(espera(texto)); if (paso === 'servicio') cargarCfg(); ir(paso); })); });
+  intentar(promesa());
+  return caja;
+}
+
+// ============ PASOS ============
+PANTALLAS.sede = () => {
+  const g = ls.get('reserva'), viva = g && g.inicio > Date.now() && (g.estado === 'CONFIRMADA' || g.estado === 'PENDIENTE');
+  return [
+    el('div', { class: 'marca' }, el('b', {}, 'Essence Studio'), el('span', {}, 'Miraflores y Surco, Lima')),
+    viva && el('button', { class: 'op pack', on: () => { e.reserva = g; ir('fin'); } }, el('div', { class: 'cuerpo' }, el('b', {}, g.estado === 'PENDIENTE' ? 'Tu cita en revisión' : 'Tu próxima cita'), el('small', {}, diaCorto(lima(g.inicio).fecha) + ', ' + hora(lima(g.inicio).min) + ' · ' + nombreSede(g.sede)))),
+    el('h1', {}, '¿En qué sede te atendemos?'),
+    el('p', { class: 'bajada' }, 'Elige la que te quede más cerca.'),
+    cfg.sedes.map(s => el('button', { class: 'op', on: ev => { e.sede = s.id; e.man = null; e.fecha = ''; e.hora = null; elegir(ev.currentTarget, sigue); } }, el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.direccion && el('small', {}, s.direccion))))
+  ];
+};
+
+PANTALLAS.primera = () => [
+  el('h1', {}, '¿Es tu primera vez en Essence?'),
+  el('p', { class: 'bajada' }, 'Tenemos packs especiales para tu primera visita.'),
+  el('button', { class: 'op', on: ev => { e.primera = true; e.servicio = null; elegir(ev.currentTarget, sigue); } }, el('div', { class: 'cuerpo' }, el('b', {}, 'Sí, es mi primera vez'))),
+  el('button', { class: 'op', on: ev => { e.primera = false; e.nueva = false; e.servicio = null; elegir(ev.currentTarget, sigue); } }, el('div', { class: 'cuerpo' }, el('b', {}, 'No, ya me atendí antes')))
+];
+
+const campoTel = () => el('input', { type: 'tel', id: 'tel', value: e.telefono, placeholder: '987 654 321', autocomplete: 'tel-national', inputMode: 'tel', maxLength: 20 });
+const campoIg = () => el('input', { type: 'text', id: 'ig', value: e.ig, placeholder: '@tuusuario', autocapitalize: 'none', autocomplete: 'off', spellcheck: false, maxLength: 60 });
+function leerContacto() {
+  const t = $('tel').value.trim(), n = t.replace(/\D/g, '');
+  if (!(/^(51)?9\d{8}$/.test(n) || (t[0] === '+' && n.length >= 8 && n.length <= 15))) { $('err').textContent = 'Revisa tu celular: deben ser 9 dígitos y empezar con 9.'; $('tel').focus(); return false; }
+  e.telefono = t; e.ig = $('ig').value.trim();
+  return true;
+}
+function ocupado(b, txt) { b.disabled = true; b.dataset.t = b.textContent; b.replaceChildren(el('span', { class: 'gira' }), txt); }
+function libre(b) { b.disabled = false; b.textContent = b.dataset.t; }
+
+PANTALLAS.verificar = () => {
+  const b = el('button', { class: 'btn', type: 'submit' }, 'Continuar');
+  return el('form', { style: 'display:contents', noValidate: true, onsubmit: async ev => {
+    ev.preventDefault();
+    if (!leerContacto()) return;
+    ocupado(b, 'Un momento');
+    try {
+      e.nueva = (await api('clienta', { telefono: e.telefono, ig: e.ig }, true)).nueva;
+      if (!e.nueva) { e.primera = false; aviso('¡Ya nos conocemos! Te mostramos todos los servicios.'); return ir('servicio'); }
+      sigue();
+    } catch (err) { libre(b); $('err').textContent = err.message; }
+  } },
+    el('h1', {}, '¡Bienvenida!'),
+    el('p', { class: 'bajada' }, 'Déjanos tu contacto para activar tu pack de primera visita.'),
+    el('label', {}, 'Celular', campoTel()),
+    el('label', {}, 'Instagram ', el('em', {}, '(opcional)'), campoIg()),
+    el('p', { class: 'error', id: 'err', role: 'alert' }),
+    el('div', { class: 'pie' }, b));
+};
+
+PANTALLAS.servicio = () => conDatos(() => cfgLista, 'Cargando servicios', () => {
+  const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva), otros = cfg.servicios.filter(s => !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length));
+  const op = s => el('button', { class: 'op' + (s.solo_nuevas ? ' pack' : ''), on: ev => { if (!e.servicio || e.servicio.id !== s.id) { e.fecha = ''; e.hora = null; } e.servicio = s; pedirDispo(true); elegir(ev.currentTarget, sigue); } },
+    el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.descripcion && el('small', {}, s.descripcion), el('small', {}, dura(s.duracion))), s.precio ? el('div', { class: 'precio num' }, soles(s.precio)) : null);
+  if (!packs.length && !otros.length) return [el('h1', {}, 'Pronto abrimos la agenda'), el('p', { class: 'bajada' }, 'Todavía no hay servicios para reservar en línea. Escríbenos y te agendamos.'), contacto('Hola, quiero reservar una cita')];
+  const cats = [...new Set(otros.map(s => s.categoria))];
+  return [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Elige un servicio.'),
+    packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op)] : null,
+    cats.map(c => [(c || packs.length) ? el('h2', {}, c || 'Más servicios') : null, otros.filter(s => s.categoria === c).map(op)])].flat(4);
+});
+
+PANTALLAS.manicurista = () => {
+  pedirDispo();
+  const op = (m, sub) => el('button', { class: 'op', on: ev => { if ((e.man && e.man.id) !== (m && m.id)) { e.fecha = ''; e.hora = null; } e.man = m; elegir(ev.currentTarget, sigue); } },
+    el('span', { class: 'inicial', 'aria-hidden': 'true' }, m ? m.nombre.charAt(0).toUpperCase() : '✦'), el('div', { class: 'cuerpo' }, el('b', {}, m ? m.nombre : 'Cualquiera'), sub && el('small', {}, sub)));
+  return [el('h1', {}, '¿Con quién?'), el('p', { class: 'bajada' }, 'Si te da igual, verás más horarios.'), op(null, 'La primera disponible'), mansSede().map(m => op(m))];
+};
+const libres = d => d[e.man ? e.man.id : ''] || {};
+
+PANTALLAS.fecha = () => conDatos(() => pedirDispo(), 'Buscando días libres', d => {
+  const l = libres(d), hoy = lima(Date.now()).fecha, con = Object.keys(l).filter(f => l[f].length).sort();
+  if (!con.length) return [el('h1', {}, 'Sin espacio por ahora'), el('p', { class: 'bajada' }, e.man ? e.man.nombre + ' no tiene horarios libres en estos días.' : 'No quedan horarios libres en ' + nombreSede(e.sede) + ' en estos días.'),
+    el('div', { class: 'pie' }, e.man && el('button', { class: 'btn', on: () => { e.man = null; ir('fecha'); } }, 'Ver con cualquiera'), el('button', { class: 'btn dos', on: () => ir('sede', true) }, 'Cambiar de sede'))];
+  const g = el('div', { class: 'dias' }, ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map(x => el('span', { 'aria-hidden': 'true' }, x)));
+  for (let i = 0; i < (deFecha(hoy).getUTCDay() + 6) % 7; i++) g.append(el('i'));
+  for (let i = 0; i <= cfg.dias_max; i++) {
+    const f = new Date(+deFecha(hoy) + i * 864e5).toISOString().slice(0, 10), ok = con.includes(f);
+    g.append(el('button', { disabled: !ok, class: 'num' + (e.fecha === f ? ' elegida' : ''), 'aria-label': diaTxt(f) + (ok ? '' : ', sin espacio'), on: ev => { if (e.fecha !== f) e.hora = null; e.fecha = f; elegir(ev.currentTarget, sigue); } }, String(deFecha(f).getUTCDate())));
+  }
+  const fin = deFecha(new Date(+deFecha(hoy) + cfg.dias_max * 864e5).toISOString().slice(0, 10)), m1 = MESES[deFecha(hoy).getUTCMonth()], m2 = MESES[fin.getUTCMonth()];
+  return [el('h1', {}, '¿Qué día?'), el('p', { class: 'bajada' }, 'Lo más pronto: ' + diaTxt(con[0]) + '.'), el('h2', {}, may(m1) + (m1 === m2 ? '' : ' y ' + m2)), g];
+});
+
+PANTALLAS.hora = () => conDatos(() => pedirDispo(), 'Buscando horarios', d => {
+  const l = libres(d)[e.fecha] || [];
+  if (!l.length) return [el('h1', {}, 'Ese día se llenó'), el('p', { class: 'bajada' }, 'Elige otro día, aún hay espacio.'), el('div', { class: 'pie' }, el('button', { class: 'btn', on: () => ir('fecha', true) }, 'Ver otros días'))];
+  const grupo = (t, a, b) => { const x = l.filter(m => m >= a && m < b); return x.length ? [el('h2', {}, t), el('div', { class: 'horas' }, x.map(m => el('button', { class: 'num' + (e.hora === m ? ' elegida' : ''), on: ev => { e.hora = m; e.idem = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); elegir(ev.currentTarget, sigue); } }, hora(m))))] : []; };
+  return [el('h1', {}, '¿A qué hora?'), el('p', { class: 'bajada' }, may(diaTxt(e.fecha)) + '. Dura ' + dura(e.servicio.duracion) + '.'), ...grupo('Mañana', 0, 720), ...grupo('Tarde', 720, 1080), ...grupo('Noche', 1080, 1440)];
+});
+
+PANTALLAS.datos = () => {
+  const s = e.servicio, b = el('button', { class: 'btn', type: 'submit' }, s.adelanto ? 'Continuar al adelanto' : 'Confirmar mi cita');
+  return el('form', { style: 'display:contents', noValidate: true, onsubmit: ev => { ev.preventDefault(); reservar(b); } },
+    el('h1', {}, 'Tus datos'),
+    el('p', { class: 'bajada' }, s.adelanto ? 'Para confirmar pedimos un adelanto de ' + soles(s.adelanto) + '.' : 'Con esto queda lista tu cita.'),
+    el('label', {}, 'Nombre', el('input', { type: 'text', id: 'nom', value: e.nombre, placeholder: 'Nombre y apellido', autocomplete: 'name', maxLength: 50 })),
+    el('label', {}, 'Celular', campoTel()),
+    el('label', {}, 'Instagram ', el('em', {}, '(opcional)'), campoIg()),
+    el('p', { class: 'error', id: 'err', role: 'alert' }),
+    el('div', { class: 'pie' }, b));
+};
+async function reservar(b) {
+  e.nombre = $('nom').value.trim();
+  if (e.nombre.length < 2) { $('err').textContent = 'Escribe tu nombre.'; $('nom').focus(); return; }
+  if (!leerContacto()) return;
+  ls.set('yo', { nombre: e.nombre, telefono: e.telefono, ig: e.ig });
+  $('err').textContent = '';
+  ocupado(b, 'Reservando');
+  try {
+    const r = await api('reservar', { sede: e.sede, servicio: e.servicio.id, manicurista: e.man ? e.man.id : '', fecha: e.fecha, hora: e.hora, nombre: e.nombre, telefono: e.telefono, ig: e.ig, primera: e.nueva, idem: e.idem }, true, 45000);
+    guardar(r.reserva);
+    ir(e.reserva.estado === 'RETENIDA' ? 'pago' : 'fin');
+  } catch (err) {
+    if (err.codigo === 'OCUPADO') { aviso(err.message); e.hora = null; pedirDispo(true); return ir('hora', true); }
+    if (err.codigo === 'NO_NUEVA') { aviso(err.message); e.nueva = false; e.primera = false; e.servicio = null; return ir('servicio', true); }
+    libre(b); $('err').textContent = err.message;
+  }
+}
+function guardar(r) {
+  const token = r.token || (e.reserva && e.reserva.token);
+  e.reserva = Object.assign({}, r, { token, desfase: Date.now() - r.ahora });
+  ls.set('reserva', e.reserva);
+}
+function soltar() {
+  const r = e.reserva;
+  if (r && r.estado === 'RETENIDA') api('liberar', { id: r.id, token: r.token }, true).then(() => { if (e.servicio) pedirDispo(true); }).catch(() => {});
+  e.reserva = null; e.idem = ''; ls.set('reserva', null);
+}
+
+// ============ PAGO ============
+PANTALLAS.pago = () => {
+  const r = e.reserva, p = cfg.pago || {};
+  let imagen = null;
+  const tiempo = el('span', { class: 'num' }), subir = el('label', { class: 'subir' }), b = el('button', { class: 'btn', disabled: true }, 'Enviar captura');
+  const archivo = el('input', { type: 'file', accept: 'image/*' });
+  const vacio = () => subir.replaceChildren(archivo, 'Subir captura del pago', el('small', {}, 'Que se vean monto, fecha y nº de operación'));
+  vacio();
+  const tic = () => {
+    const s = Math.round((r.expira - (Date.now() - r.desfase)) / 1000);
+    tiempo.textContent = s > 0 ? 'Guardamos tu horario por ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'Se acabó el tiempo. Si ya pagaste, sube tu captura igual.';
+  };
+  tic(); reloj = setInterval(tic, 1000);
+  archivo.onchange = async () => {
+    const f = archivo.files[0];
+    if (!f) return;
+    $('err').textContent = '';
+    try { imagen = await comprimir(f); subir.replaceChildren(archivo, el('img', { src: imagen, alt: 'Tu captura' }), el('small', {}, 'Toca para cambiarla')); b.disabled = false; }
+    catch (x) { imagen = null; b.disabled = true; vacio(); $('err').textContent = 'No pudimos abrir esa imagen. Prueba con otra captura.'; }
+  };
+  b.onclick = async () => {
+    ocupado(b, 'Validando tu pago'); archivo.disabled = true; $('atras').disabled = true; $('err').textContent = '';
+    try {
+      const j = await api('pagar', { id: r.id, token: r.token, imagen }, true, 90000);
+      guardar(j.reserva);
+      if (j.reintentar) { aviso(j.reintentar); return ir('pago'); }
+      ir('fin');
+    } catch (err) {
+      // Pudo llegar aunque se cortara la conexión: se consulta antes de pedir otra vez
+      try { const j = await api('estado', { id: r.id, token: r.token }, true); if (j.reserva.estado !== 'RETENIDA' && j.reserva.estado !== 'EXPIRADA') { guardar(j.reserva); return ir('fin'); } } catch (x) {}
+      libre(b); archivo.disabled = false; if ($('err')) $('err').textContent = err.message;
+    } finally { $('atras').disabled = false; }
+  };
+  const num = (t, n) => n && el('div', {}, el('span', {}, t), el('b', { class: 'num' }, n), el('button', { class: 'copiar', type: 'button', 'aria-label': 'Copiar número de ' + t, on: ev => copiar(n.replace(/\s/g, ''), ev.currentTarget) }, 'Copiar'));
+  return [
+    el('div', { class: 'monto' }, el('h1', { style: 'font-size:17px;letter-spacing:0;font-weight:600' }, 'Adelanto para confirmar'), el('b', { class: 'num' }, soles(r.adelanto)), tiempo),
+    el('div', { class: 'ficha' }, num('Yape', p.yape), num('Plin', p.plin), el('div', {}, el('span', {}, 'A nombre de'), el('b', {}, p.titular || ''))),
+    r.precio > r.adelanto && el('p', { class: 'nota' }, 'Se descuenta de tu servicio. Si prefieres, puedes pagar el total: ' + soles(r.precio) + '.'),
+    subir, el('p', { class: 'error', id: 'err', role: 'alert', style: 'margin-top:10px' }),
+    el('div', { class: 'pie' }, b)
+  ];
+};
+function copiar(t, b) {
+  const ok = () => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1800); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, () => aviso(t)); else aviso(t);
+}
+function comprimir(f) {
+  return new Promise((ok, mal) => {
+    const u = URL.createObjectURL(f), i = new Image();
+    i.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .85));
+    };
+    i.onerror = () => { URL.revokeObjectURL(u); mal(new Error('imagen')); };
+    i.src = u;
+  });
+}
+
+// ============ CONFIRMACIÓN ============
+PANTALLAS.fin = () => {
+  const r = e.reserva, t = lima(r.inicio), pend = r.estado === 'PENDIENTE', mal = r.estado === 'RECHAZADA' || r.estado === 'EXPIRADA';
+  const texto = 'Hola, reservé por la web: ' + r.servicio + ', ' + diaCorto(t.fecha) + ' a las ' + hora(t.min) + ' en ' + nombreSede(r.sede) + '. Soy ' + r.nombre + '.';
+  if (pend) sondeo = setInterval(() => refrescar(), 20000);
+  if (mal) return [el('div', { class: 'centro' }, el('h1', {}, 'No pudimos confirmar tu cita'), el('p', { class: 'bajada' }, 'Hubo un problema con el pago o el horario. Escríbenos y lo resolvemos.')), el('div', { class: 'pie' }, contacto(texto), el('button', { class: 'btn dos', on: nueva }, 'Reservar otra vez'))];
+  return [
+    el('div', { class: 'centro' },
+      el('div', { class: 'sello' }, svg(pend ? '<svg width="42" height="42" viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 9v13l8 5"/></svg>' : '<svg width="42" height="42" viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="m10 22 8 8 15-17"/></svg>')),
+      el('h1', {}, pend ? 'Estamos revisando tu pago' : '¡Tu cita está lista!'),
+      el('p', { class: 'bajada', style: 'margin:0' }, pend ? 'Tu horario está guardado. Te confirmamos en breve, no hace falta que pagues otra vez.' : 'Te esperamos, ' + r.nombre.split(' ')[0] + '.')),
+    el('div', { class: 'ficha' },
+      el('div', {}, el('span', {}, 'Cuándo'), el('b', {}, may(diaTxt(t.fecha)) + ', ' + hora(t.min))),
+      el('div', {}, el('span', {}, 'Dónde'), el('b', {}, 'Essence ' + nombreSede(r.sede), ...(dir(r.sede) ? [el('br'), dir(r.sede)] : []))),
+      el('div', {}, el('span', {}, 'Servicio'), el('b', {}, r.servicio)),
+      el('div', {}, el('span', {}, 'Manicurista'), el('b', {}, r.manicurista)),
+      r.pagado ? el('div', {}, el('span', {}, 'Adelanto'), el('b', {}, r.pagado === 'total' ? 'Pagado completo' : soles(r.pagado) + (r.precio > r.pagado ? ', te falta ' + soles(r.precio - r.pagado) : ''))) : null),
+    el('div', { class: 'pie' },
+      !pend && el('button', { class: 'btn', on: () => aCalendario(r) }, 'Agregar a mi calendario'),
+      contacto(texto),
+      el('button', { class: 'btn tres', on: nueva }, 'Hacer otra reserva'))
+  ];
+};
+const dir = s => (cfg.sedes.find(x => x.id === s) || {}).direccion || '';
+function contacto(texto) {
+  const w = (cfg.whatsapp || '').replace(/\D/g, ''), i = (cfg.instagram || '').replace(/^@/, '');
+  const caja = el('div', { style: 'display:grid;gap:10px' });
+  if (w) caja.append(el('a', { class: 'btn dos', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + (w.length === 9 ? '51' + w : w) + '?text=' + encodeURIComponent(texto) }, 'Escribir por WhatsApp'));
+  if (i) caja.append(el('a', { class: 'btn dos', target: '_blank', rel: 'noopener', href: 'https://ig.me/m/' + encodeURIComponent(i) }, 'Escribir por Instagram'));
+  return caja.childElementCount ? caja : null;
+}
+function aCalendario(r) {
+  const z = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ''), tit = 'Essence Studio: ' + r.servicio, lug = ['Essence Studio ' + nombreSede(r.sede), dir(r.sede)].filter(Boolean).join(', ');
+  if (/iPhone|iPad|Macintosh/.test(navigator.userAgent)) {
+    const esc = s => s.replace(/([\\;,])/g, '\\$1');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Essence Studio//Reservas//ES', 'BEGIN:VEVENT', 'UID:' + r.id + '@essence', 'DTSTAMP:' + z(Date.now()), 'DTSTART:' + z(r.inicio), 'DTEND:' + z(r.fin), 'SUMMARY:' + esc(tit), 'LOCATION:' + esc(lug), 'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(tit), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const u = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), a = el('a', { href: u, download: 'cita-essence.ics' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+  } else window.open('https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: tit, dates: z(r.inicio) + '/' + z(r.fin), location: lug }), '_blank', 'noopener');
+}
+function refrescar() {
+  const r = e.reserva, antes = r.estado;
+  return api('estado', { id: r.id, token: r.token }, true).then(j => { if (e.reserva !== r) return; guardar(j.reserva); if (e.paso === 'fin' && j.reserva.estado !== antes) ir('fin', true); }).catch(() => {});
+}
+function nueva() {
+  e.reserva = null;
+  Object.assign(e, { sede: '', primera: null, nueva: false, servicio: null, man: null, fecha: '', hora: null, idem: '' });
+  ir('sede', true);
+}
+
+// ============ INICIO ============
+(async function () {
+  history.replaceState('sede', '');
+  if (!/^https?:/.test(window.API_URL || '')) { $('main').replaceChildren(el('h1', {}, 'Falta conectar la app'), el('p', { class: 'bajada' }, 'Pega la URL del Apps Script en config.js.')); return; }
+  const c = cargarCfg(), g = ls.get('reserva');
+  // Al volver de Yape el teléfono puede recargar la página: se retoma el pago donde estaba
+  if (g && g.estado === 'RETENIDA' && Date.now() - g.desfase < g.expira + 3600000 && g.inicio > Date.now()) {
+    $('main').replaceChildren(espera('Retomando tu reserva'));
+    try {
+      const j = await api('estado', { id: g.id, token: g.token }, true);
+      await c;
+      e.reserva = g; guardar(j.reserva);
+      const s = e.reserva.estado;
+      e.sede = e.reserva.sede; e.servicio = cfg.servicios.find(x => x.nombre === e.reserva.servicio) || null;
+      const t = lima(e.reserva.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(x => x.nombre === e.reserva.manicurista) || null; e.nueva = !!(e.servicio && e.servicio.solo_nuevas);
+      if (s === 'RETENIDA' || (s === 'EXPIRADA' && e.reserva.adelanto)) return ir('pago');
+      return ir('fin');
+    } catch (x) { ls.set('reserva', null); e.reserva = null; e.sede = ''; e.servicio = null; }
+  }
+  ir('sede');
+  c.then(() => { if (e.paso === 'sede') { const m = $('main'); m.className = ''; m.style.animation = 'none'; m.replaceChildren(...PANTALLAS.sede().flat(5).filter(Boolean)); m.style.animation = ''; } }).catch(() => {});
+  if (g && g.estado === 'PENDIENTE') { e.reserva = g; refrescar().then(() => { if (e.paso === 'sede') ir('sede', true); }); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Admin · Essence Reservas</title>
+<meta name="theme-color" content="#F6F3F4">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --fondo:#F6F3F4; --carta:#fff; --rosa:#B4586B; --rosa-hondo:#994558; --velo:#F8E6E8; --linea:#ECE6E8; --texto:#1D1D1F; --suave:#6E6A6C; --ok:#1E7B45; --mal:#B3261E; }
+  *,*::before,*::after { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  button,input,select { font:inherit; color:inherit; }
+  button { cursor:pointer; border:0; background:none; }
+  [hidden] { display:none !important; }
+  :focus-visible { outline:3px solid var(--rosa); outline-offset:2px; }
+  .marco { max-width:680px; margin:0 auto; padding:env(safe-area-inset-top) 16px calc(40px + env(safe-area-inset-bottom)); }
+  nav { position:sticky; top:0; z-index:5; margin:0 -16px 8px; padding:10px 16px; display:flex; gap:6px; overflow-x:auto; background:var(--fondo); scrollbar-width:none; }
+  nav::-webkit-scrollbar { display:none; }
+  nav button { flex:none; min-height:40px; padding:6px 15px; border-radius:99px; font-weight:500; color:var(--suave); }
+  nav button[aria-current=true] { background:var(--rosa); color:#fff; }
+  nav i { font-style:normal; margin-left:6px; padding:1px 7px; border-radius:99px; background:var(--rosa); color:#fff; font-size:13px; font-weight:600; }
+  nav button[aria-current=true] i { background:#fff; color:var(--rosa-hondo); }
+  h1 { font-size:26px; letter-spacing:-.5px; margin:14px 0 4px; }
+  h2 { font-size:17px; margin:26px 0 10px; }
+  .sub { color:var(--suave); margin:0 0 16px; }
+  .carta { background:var(--carta); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .fila { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--carta); padding:14px 16px; min-height:60px; border-bottom:1px solid var(--linea); }
+  .fila:first-child { border-radius:16px 16px 0 0; } .fila:last-child { border-radius:0 0 16px 16px; border:0; } .fila:only-child { border-radius:16px; }
+  .fila > div { flex:1; min-width:0; } .fila b { display:block; font-weight:600; overflow-wrap:anywhere; } .fila small { color:var(--suave); font-size:14px; display:block; overflow-wrap:anywhere; }
+  .chip { flex:none; font-size:13px; font-weight:600; padding:3px 10px; border-radius:99px; background:var(--linea); color:var(--suave); white-space:nowrap; }
+  .chip.ok { background:#E2F3E8; color:var(--ok); } .chip.mal { background:#FBE5E3; color:var(--mal); } .chip.r { background:var(--velo); color:var(--rosa-hondo); }
+  .btn { min-height:48px; padding:10px 20px; border-radius:99px; background:var(--rosa); color:#fff; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+  .btn.dos { background:var(--velo); color:var(--rosa-hondo); } .btn.mal { background:#FBE5E3; color:var(--mal); } .btn:disabled { opacity:.5; }
+  .btns { display:flex; gap:8px; margin-top:14px; } .btns > * { flex:1; }
+  label.c { display:block; font-size:14px; font-weight:500; color:var(--suave); margin-bottom:14px; }
+  .c input,.c select { display:block; width:100%; min-width:0; min-height:48px; margin-top:5px; padding:0 12px; font-size:16px; color:var(--texto); background:#fff; border:1.5px solid var(--linea); border-radius:12px; }
+  input:focus,select:focus { outline:none; border-color:var(--rosa); box-shadow:0 0 0 3px var(--velo); }
+  .dos-col { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; align-items:end; }
+  .sw { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:48px; padding:4px 0; cursor:pointer; }
+  .sw small { display:block; color:var(--suave); font-size:14px; }
+  .sw input { appearance:none; -webkit-appearance:none; flex:none; width:50px; height:30px; margin:0; border-radius:30px; background:#D9D3D5; position:relative; transition:.2s; cursor:pointer; }
+  .sw input::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #0003; transition:.2s; }
+  .sw input:checked { background:var(--rosa); } .sw input:checked::after { left:23px; }
+  .dia { display:grid; grid-template-columns:92px 1fr; align-items:center; gap:4px 10px; padding:6px 0; border-bottom:1px solid var(--linea); }
+  .dia:last-of-type { border:0; } .dia .sw { min-height:40px; font-weight:500; justify-content:flex-end; flex-direction:row-reverse; gap:10px; }
+  .horas { display:flex; align-items:center; gap:4px; flex-wrap:wrap; } .horas input,.horas select { min-height:42px; padding:0 2px 0 6px; border:1.5px solid var(--linea); border-radius:10px; background:#fff; font-size:16px; } .horas select { flex:1 1 92px; min-width:0; } .horas select.sede { flex-basis:100%; }
+  .dias-chk { display:flex; flex-wrap:wrap; gap:6px; margin:5px 0 14px; } .dias-chk label { position:relative; } .dias-chk input { position:absolute; opacity:0; inset:0; margin:0; } .dias-chk span { display:grid; place-items:center; min-width:44px; min-height:42px; padding:0 12px; border-radius:12px; background:#fff; border:1.5px solid var(--linea); } .dias-chk input:checked + span { background:var(--velo); border-color:var(--rosa); color:var(--rosa-hondo); font-weight:600; } .dias-chk input:focus-visible + span { outline:3px solid var(--rosa); }
+  .datos { display:grid; grid-template-columns:auto 1fr; gap:5px 14px; margin:12px 0; } .datos span { color:var(--suave); } .datos b { font-weight:500; overflow-wrap:anywhere; }
+  .motivo { background:#FFF4E5; color:#7A4A00; border-radius:12px; padding:10px 12px; margin:12px 0; }
+  .cap { display:block; max-width:100%; max-height:420px; margin:12px auto 0; border-radius:12px; }
+  .vacio { text-align:center; color:var(--suave); padding:34px 20px; background:var(--carta); border-radius:16px; }
+  .pin { min-height:100vh; min-height:100dvh; display:grid; place-content:center; text-align:center; gap:14px; padding:20px; } .pin input { width:240px; height:60px; text-align:center; font-size:28px; letter-spacing:8px; border:1.5px solid var(--linea); border-radius:16px; background:#fff; }
+  .err { color:var(--mal); min-height:22px; margin:4px 0; }
+  dialog { border:0; padding:0; width:min(560px,100%); max-width:100%; max-height:92dvh; margin:auto auto 0; border-radius:22px 22px 0 0; background:var(--fondo); color:inherit; } dialog::backdrop { background:#1d1d1f66; }
+  @media (min-width:640px) { dialog { margin:auto; border-radius:22px; } }
+  dialog form { padding:18px 18px calc(18px + env(safe-area-inset-bottom)); } dialog header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } dialog h2 { margin:0; font-size:20px; }
+  .x { min-height:44px; padding:0 6px; color:var(--rosa); font-weight:500; }
+  .aviso { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translate(-50%,120px); max-width:calc(100% - 32px); width:max-content; background:#2C2426; color:#fff; padding:12px 18px; border-radius:14px; opacity:0; transition:.3s; pointer-events:none; z-index:20; } .aviso.ve { transform:translate(-50%,0); opacity:1; }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="hoja"><form method="dialog" id="hojaF" novalidate></form><div class="aviso"></div></dialog>
+<div class="aviso" id="aviso" role="status"></div>
+<script src="config.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SEDES = { miraflores: 'Miraflores', surco: 'Surco' }, SEM = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'], SEMT = { lun: 'Lun', mar: 'Mar', mie: 'Mié', jue: 'Jue', vie: 'Vie', sab: 'Sáb', dom: 'Dom' };
+const TABS = [['reservas', 'Reservas'], ['equipo', 'Manicuristas'], ['servicios', 'Servicios'], ['horarios', 'Horarios'], ['bloqueos', 'Bloqueos'], ['adelanto', 'Adelanto'], ['clientas', 'Clientas'], ['salon', 'Salón']];
+let D = null, tab = 'reservas', pendientes = 0, sesion = ''; try { sesion = localStorage.getItem('essence_admin') || ''; } catch (e) {}
+const si = v => /^si$/i.test(v);
+
+function el(tag, props, ...h) {
+  const n = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => { if (v == null || v === false) return; if (k === 'on') n.addEventListener('click', v); else if (k === 'class') n.className = v; else if (k in n) n[k] = v; else n.setAttribute(k, v); });
+  n.append(...h.flat(5).filter(x => x != null && x !== false)); return n;
+}
+let at;
+function aviso(t) { const c = $('hoja').open ? $('hoja').querySelector('.aviso') : $('aviso'); c.textContent = t; c.classList.add('ve'); clearTimeout(at); at = setTimeout(() => document.querySelectorAll('.aviso').forEach(x => x.classList.remove('ve')), 3500); }
+async function api(action, datos) {
+  let j;
+  try { j = await (await fetch(window.API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, sesion }, datos)) })).json(); }
+  catch (e) { throw new Error('Sin conexión. Intenta otra vez.'); }
+  if (!j.ok) { if (j.codigo === 'SESION') { sesion = ''; entrar(j.error); } throw Object.assign(new Error(j.error), { codigo: j.codigo }); }
+  return j;
+}
+const adm = (a, d) => api('adm.' + a, d);
+async function con(b, fn, listo) {
+  const t = b.textContent; b.disabled = true; b.textContent = 'Guardando…';
+  try { await fn(); if (listo) aviso(listo); return true; } catch (e) { aviso(e.message); return e; } finally { b.disabled = false; b.textContent = t; }
+}
+/** Primer toque pregunta, segundo ejecuta */
+function doble(txt, seguro, clase, fn) { const b = el('button', { class: 'btn ' + clase, type: 'button' }, txt); let l = false; b.onclick = () => { if (!l) { l = true; b.textContent = seguro; setTimeout(() => { if (!b.disabled) { l = false; b.textContent = txt; } }, 3500); return; } fn(b); }; return b; }
+
+// ============ ENTRADA ============
+function entrar(msg) {
+  if ($('hoja').open) $('hoja').close();
+  const i = el('input', { type: 'password', inputMode: 'numeric', autocomplete: 'current-password', 'aria-label': 'PIN' }), er = el('p', { class: 'err', role: 'alert' }, msg || ''), b = el('button', { class: 'btn' }, 'Entrar');
+  $('app').replaceChildren(el('form', { class: 'pin', onsubmit: async ev => { ev.preventDefault(); b.disabled = true; er.textContent = ''; try { const j = await api('login', { pin: i.value.trim() }); sesion = j.sesion; try { localStorage.setItem('essence_admin', sesion); } catch (x) {} D = j; pintar(); } catch (e) { er.textContent = e.message; i.select(); } b.disabled = false; } }, el('h1', { style: 'margin:0' }, 'Reservas Essence'), i, b, er));
+  i.focus();
+}
+async function recargar() { D = await adm('datos'); }
+
+// ============ ESTRUCTURA ============
+const VISTAS = {};
+function pintar() {
+  const nav = el('nav', {}, TABS.map(([k, t]) => el('button', { 'aria-current': String(k === tab), on: () => { tab = k; pintar(); } }, t, k === 'reservas' && pendientes ? el('i', {}, pendientes) : null)));
+  $('app').replaceChildren(el('div', { class: 'marco' }, nav, el('div', { id: 'v' })));
+  $('v').append(...[VISTAS[tab]()].flat(5).filter(Boolean));
+  const a = nav.querySelector('[aria-current=true]'); nav.scrollLeft = a.offsetLeft - 60;
+}
+const lista = (items, vacio) => items.length ? el('div', { style: 'margin-bottom:14px' }, items) : el('div', { class: 'vacio', style: 'margin-bottom:14px' }, vacio);
+const campo = (t, props) => el('label', { class: 'c' }, t, el('input', props));
+const interruptor = (t, sub, name, on) => el('label', { class: 'sw' }, el('span', {}, t, sub && el('small', {}, sub)), el('input', { type: 'checkbox', name, checked: on }));
+const selec = (t, name, ops, val) => el('label', { class: 'c' }, t, el('select', { name }, ops.map(([v, x]) => el('option', { value: v, selected: v === val }, x))));
+
+function hoja(titulo, campos, guardar, borrar) {
+  const f = $('hojaF'), b = el('button', { class: 'btn', type: 'submit' }, 'Guardar');
+  f.replaceChildren(el('header', {}, el('h2', {}, titulo), el('button', { type: 'button', class: 'x', on: () => $('hoja').close() }, 'Cancelar')), ...campos.flat(5).filter(Boolean), el('div', { class: 'btns' }, borrar && doble('Eliminar', '¿Seguro?', 'mal', async x => { if (await con(x, borrar) === true) { $('hoja').close(); aviso('Eliminado'); pintar(); } }), b));
+  f.onsubmit = async ev => { ev.preventDefault(); if (await con(b, () => guardar(f)) === true) { $('hoja').close(); aviso('Guardado'); pintar(); } };
+  $('hoja').showModal(); $('hoja').scrollTop = 0;
+}
+const v = (f, n) => f.elements[n].type === 'checkbox' ? (f.elements[n].checked ? 'SI' : 'NO') : f.elements[n].value.trim();
+const item = (tabla, o) => adm('guardar', { tabla, item: o }).then(recargar);
+const quitar = (tabla, id) => id ? () => adm('eliminar', { tabla, id }).then(recargar) : null;
+
+const h12 = t => { const [h, m] = t.split(':'); return (h % 12 || 12) + ':' + m + (h < 12 ? ' am' : ' pm'); };
+function selHora(name, val, eti) {
+  const l = []; for (let m = 360; m <= 1410; m += 30) l.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+  if (!l.includes(val)) { l.push(val); l.sort(); }
+  return el('select', { name, 'aria-label': eti }, l.map(t => el('option', { value: t, selected: t === val }, h12(t))));
+}
+/** Siete días con apertura/cierre. conSede agrega "en qué sede" ese día. */
+function semana(o, pre, conSede) {
+  const filas = SEM.map(d => {
+    const m = /^(\d\d?:\d\d)-(\d\d?:\d\d)(?:@(\w+))?$/.exec(o[d] || ''), on = !!m, z = x => x.padStart(5, '0');
+    const c = el('input', { type: 'checkbox', name: pre + d, checked: on }), a = selHora(pre + d + 'a', z(m ? m[1] : '10:00'), 'Desde'), b = selHora(pre + d + 'b', z(m ? m[2] : '20:00'), 'Hasta');
+    const h = el('div', { class: 'horas' }, a, 'a', b, conSede && el('select', { class: 'sede', name: pre + d + 's', 'aria-label': 'Sede ese día' }, [['', 'Ambas sedes'], ['miraflores', 'Miraflores'], ['surco', 'Surco']].map(([k, t]) => el('option', { value: k, selected: k === (m && m[3] || '') }, t))));
+    h.hidden = !on; h.style.display = on ? '' : 'none'; c.onchange = () => { h.style.display = c.checked ? '' : 'none'; };
+    return el('div', { class: 'dia' }, el('label', { class: 'sw' }, SEMT[d], c), h);
+  });
+  return [filas, el('button', { type: 'button', class: 'x', on: ev => { const f = ev.target.form; SEM.slice(1, 6).forEach(d => { ['', 'a', 'b', 's'].forEach(k => { const x = f.elements[pre + 'lun' + k], y = f.elements[pre + d + k]; if (x && y) { if (x.type === 'checkbox') { y.checked = x.checked; y.onchange(); } else y.value = x.value; } }); }); } }, 'Copiar lunes a martes–sábado')];
+}
+function leerSemana(f, pre) { const o = {}; SEM.forEach(d => { const s = f.elements[pre + d + 's']; o[d] = f.elements[pre + d].checked ? f.elements[pre + d + 'a'].value + '-' + f.elements[pre + d + 'b'].value + (s && s.value ? '@' + s.value : '') : ''; }); return o; }
+
+// ============ RESERVAS ============
+VISTAS.reservas = () => {
+  const caja = el('div', {}, el('div', { class: 'vacio' }, 'Cargando reservas…'));
+  const cargar = () => adm('reservas').then(r => {
+    if (tab !== 'reservas') return;
+    if (pendientes !== r.pendientes.length) { pendientes = r.pendientes.length; const b = document.querySelector('nav button'), i = b.querySelector('i'); if (i) i.remove(); if (pendientes) b.append(el('i', {}, pendientes)); }
+    caja.replaceChildren(el('h2', {}, 'Por revisar'), ...(r.pendientes.length ? r.pendientes.map(x => pendiente(x, cargar)) : [el('div', { class: 'vacio' }, 'Nada por revisar.')]),
+      el('h2', {}, 'Últimas reservas web'), lista(r.ultimas.map(x => el('div', { class: 'fila' }, el('div', {}, el('b', {}, (si(x.nueva) ? '🆕 ' : '') + x.nombre), el('small', {}, x.cuando + ' · ' + SEDES[x.sede]), el('small', {}, x.servicio + ' · ' + x.manicurista + ' · ' + x.telefono)),
+        el('span', { class: 'chip ' + (x.estado === 'CONFIRMADA' ? 'ok' : 'mal') }, x.estado === 'RECHAZADA' ? 'Rechazada' : x.pagado === 'total' ? 'Pagó total' : Number(x.pagado) ? 'S/ ' + x.pagado : 'Confirmada'))), 'Aún no hay reservas web.'));
+  }).catch(e => { if (tab === 'reservas') caja.replaceChildren(el('div', { class: 'vacio' }, e.message)); });
+  cargar();
+  return [el('h1', {}, 'Reservas'), caja];
+};
+function pendiente(x, cargar) {
+  const monto = el('input', { type: 'number', step: 'any', min: 0, inputMode: 'decimal', value: Number(x.ia_monto) || x.adelanto_req }), cap = el('div');
+  if (x.captura) { const b = el('button', { class: 'btn dos', style: 'width:100%', on: () => { b.disabled = true; b.textContent = 'Abriendo…'; adm('captura', { id: x.id }).then(r => cap.replaceChildren(el('img', { class: 'cap', src: r.imagen, alt: 'Captura del pago' }))).catch(e => { b.disabled = false; b.textContent = 'Ver captura'; aviso(e.message); }); } }, 'Ver captura'); cap.append(b); }
+  let forzar = false;
+  const tel = x.telefono.length === 9 ? '51' + x.telefono : x.telefono;
+  const carta = el('div', { class: 'carta' });
+  const decidir = async (b, accion) => {
+    const r = await con(b, () => adm('decidir', { id: x.id, accion, monto: Number(monto.value), forzar }));
+    if (r !== true) { if (r.codigo === 'OCUPADO') { forzar = true; ap.textContent = 'Agendar igual'; } return; }
+    const msg = accion === 'aprobar' ? 'Hola ' + x.nombre.split(' ')[0] + ', tu cita en Essence Studio ' + SEDES[x.sede] + ' quedó confirmada: ' + x.servicio + ', ' + x.cuando + '. ¡Te esperamos!' : 'Hola ' + x.nombre.split(' ')[0] + ', no pudimos confirmar tu cita del ' + x.cuando + ' en Essence Studio porque no logramos validar el adelanto. ¿Nos ayudas con la captura del pago?';
+    carta.replaceChildren(el('b', {}, x.nombre + (accion === 'aprobar' ? ': cita confirmada' : ': reserva rechazada')), el('div', { class: 'btns' }, el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + tel + '?text=' + encodeURIComponent(msg) }, 'Avisarle por WhatsApp'), el('button', { class: 'btn dos', on: cargar }, 'Listo')));
+  };
+  const ap = el('button', { class: 'btn', on: () => decidir(ap, 'aprobar') }, 'Aprobar');
+  carta.append(el('b', { style: 'font-size:18px' }, (si(x.nueva) ? '🆕 ' : '') + x.nombre), el('div', { class: 'sub', style: 'margin:0' }, x.cuando + ' · ' + SEDES[x.sede]),
+    el('div', { class: 'motivo' }, x.motivo || 'Por revisar'),
+    el('div', { class: 'datos' }, [['Servicio', x.servicio], ['Manicurista', x.manicurista], ['Celular', x.telefono], x.ig && ['Instagram', '@' + x.ig], ['Pedido', 'S/ ' + x.adelanto_req + (Number(x.precio) ? ' de S/ ' + x.precio : '')], x.ia_monto && ['Leído', 'S/ ' + x.ia_monto + ' · ' + (x.ia_destinatario || 'sin nombre') + ' · ' + (x.ia_fecha || 'sin fecha').replace('T', ' ')], x.nro_operacion && ['Operación', x.nro_operacion]].filter(Boolean).map(([a, b]) => [el('span', {}, a), el('b', {}, b)])),
+    cap, el('label', { class: 'c', style: 'margin:14px 0 0' }, 'Monto recibido (S/)', monto), el('div', { class: 'btns' }, doble('Rechazar', '¿Rechazar?', 'mal', b => decidir(b, 'rechazar')), ap));
+  return carta;
+}
+
+// ============ MANICURISTAS ============
+VISTAS.equipo = () => {
+  const ab = {}; D.manicuristas.forEach(m => { const a = m.nombre.slice(0, 3).toLowerCase(); (ab[a] = ab[a] || []).push(m.nombre); });
+  const rep = Object.values(ab).filter(x => x.length > 1);
+  return [el('h1', {}, 'Manicuristas'), el('p', { class: 'sub' }, 'Registra a todas, también a las que no se reservan en línea (déjalas inactivas).'),
+    rep.map(x => el('div', { class: 'motivo' }, x.join(' y ') + ' comparten las 3 primeras letras. En el calendario no se distinguen: una cita de una bloquea a ambas. Cambia cómo escribes uno de los nombres, también en la app interna.')),
+    lista(D.manicuristas.map(m => el('button', { class: 'fila', on: () => fMan(m) }, el('div', {}, el('b', {}, '[' + m.nombre.slice(0, 3) + '] ' + m.nombre), el('small', {}, (m.sedes ? m.sedes.split(',').map(s => SEDES[s]).join(' y ') : 'Sin sede') + ' · ' + (SEM.filter(d => m[d]).map(d => SEMT[d]).join(', ') || 'sin días'))), el('span', { class: 'chip ' + (si(m.activa) ? 'ok' : '') }, si(m.activa) ? 'Activa' : 'Inactiva'))), 'Agrega a tu primera manicurista o impórtalas desde Salón.'),
+    el('button', { class: 'btn', on: () => fMan({ activa: 'SI', sedes: 'miraflores', nombre: '' }) }, 'Agregar manicurista')];
+};
+function fMan(m) {
+  const s = m.sedes.split(',');
+  hoja(m.id ? m.nombre : 'Nueva manicurista', [campo('Nombre (igual que en la app interna)', { name: 'nombre', value: m.nombre }), interruptor('Miraflores', '', 's_miraflores', s.includes('miraflores')), interruptor('Surco', '', 's_surco', s.includes('surco')), interruptor('Activa', 'Aparece en la web y suma disponibilidad', 'activa', si(m.activa)), el('h2', { style: 'font-size:16px;margin:16px 0 4px' }, 'Días y horas'), semana(m, 'd_', true)],
+    f => { const sedes = Object.keys(SEDES).filter(x => f.elements['s_' + x].checked).join(','); if (!sedes && v(f, 'activa') === 'SI') throw new Error('Elige al menos una sede.'); return item('Manicuristas', Object.assign({ id: m.id, nombre: v(f, 'nombre'), activa: v(f, 'activa'), sedes }, leerSemana(f, 'd_'))); }, quitar('Manicuristas', m.id));
+}
+
+// ============ SERVICIOS ============
+VISTAS.servicios = () => [el('h1', {}, 'Servicios'), el('p', { class: 'sub' }, 'Solo los visibles aparecen en la web.'),
+  lista(D.servicios.slice().sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)).map(s => el('button', { class: 'fila', on: () => fServ(s) }, el('div', {}, el('b', {}, s.nombre), el('small', {}, s.duracion + ' min · ' + (s.precio ? 'S/ ' + s.precio : 'sin precio') + (s.categoria ? ' · ' + s.categoria : ''))), si(s.solo_nuevas) && el('span', { class: 'chip r' }, 'Nuevas'), el('span', { class: 'chip ' + (si(s.visible) ? 'ok' : '') }, si(s.visible) ? 'Visible' : 'Oculto'))), 'Agrega tu primer servicio.'),
+  el('button', { class: 'btn', on: () => fServ({ visible: 'SI', duracion: 60 }) }, 'Agregar servicio')];
+function fServ(s) {
+  hoja(s.id ? s.nombre : 'Nuevo servicio', [campo('Nombre', { name: 'nombre', value: s.nombre || '' }), campo('Descripción o qué incluye', { name: 'descripcion', value: s.descripcion || '' }),
+    el('div', { class: 'dos-col' }, campo('Duración (min)', { name: 'duracion', type: 'number', min: 5, step: 5, inputMode: 'numeric', value: s.duracion || '' }), campo('Precio (S/)', { name: 'precio', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.precio || '' }), campo('Categoría', { name: 'categoria', value: s.categoria || '' }), campo('Orden en la lista', { name: 'orden', type: 'number', inputMode: 'numeric', value: s.orden || '' })),
+    campo('Adelanto (S/). Vacío = el monto general', { name: 'adelanto', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.adelanto || '' }), interruptor('Solo clientas nuevas', 'Packs de primera visita', 'solo_nuevas', si(s.solo_nuevas)), interruptor('Visible en la web', '', 'visible', si(s.visible))],
+    f => { const o = { id: s.id }; ['nombre', 'descripcion', 'duracion', 'precio', 'categoria', 'orden', 'adelanto', 'solo_nuevas', 'visible'].forEach(k => { o[k] = v(f, k); }); return item('Servicios', o); }, quitar('Servicios', s.id));
+}
+
+// ============ HORARIOS ============
+function formulario(hijos, guardar) { const b = el('button', { class: 'btn', style: 'width:100%' }, 'Guardar cambios'); return el('form', { noValidate: true, onsubmit: async ev => { ev.preventDefault(); if (await con(b, () => guardar(ev.target)) === true) aviso('Guardado'); } }, hijos, b); }
+const cfgForm = (f, ks) => { const valores = {}; ks.forEach(k => { valores[k] = v(f, k); }); return adm('config', { valores }); };
+VISTAS.horarios = () => {
+  const c = D.config, ks = ['intervalo', 'anticipacion_h', 'dias_max'];
+  return [el('h1', {}, 'Horarios'), el('p', { class: 'sub' }, 'Horario de atención de cada sede para reservas web.'), formulario([
+    Object.keys(SEDES).map(s => el('div', { class: 'carta' }, el('b', {}, SEDES[s]), semana(D.horarios.find(h => h.sede === s) || {}, s + '_'))),
+    el('div', { class: 'carta' }, campo('Intervalo entre turnos (min)', { name: 'intervalo', type: 'number', min: 5, step: 5, value: c.intervalo }), campo('Anticipación mínima (horas)', { name: 'anticipacion_h', type: 'number', min: 0, step: 'any', value: c.anticipacion_h }), campo('Días hacia adelante (máximo 59)', { name: 'dias_max', type: 'number', min: 1, max: 59, value: c.dias_max }))],
+    f => adm('horarios', { horarios: Object.keys(SEDES).map(s => Object.assign({ sede: s }, leerSemana(f, s + '_'))) }).then(() => cfgForm(f, ks)).then(recargar))];
+};
+
+// ============ BLOQUEOS ============
+const nomMan = id => (D.manicuristas.find(m => m.id === id) || {}).nombre || 'Todas';
+const corta = f => f ? f.split('-').reverse().slice(0, 2).join('/') : '';
+VISTAS.bloqueos = () => {
+  const hoy = new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10);
+  return [el('h1', {}, 'Bloqueos'), el('p', { class: 'sub' }, 'Feriados, almuerzos y vacaciones.'),
+    lista(D.bloqueos.filter(b => !b.hasta || b.hasta >= hoy).map(b => el('button', { class: 'fila', on: () => fBloq(b) }, el('div', {}, el('b', {}, b.motivo || 'Bloqueo'), el('small', {}, (b.hasta === b.desde ? corta(b.desde) : 'Del ' + corta(b.desde) + (b.hasta ? ' al ' + corta(b.hasta) : ' en adelante')) + ' · ' + (b.hora_ini ? b.hora_ini + ' a ' + b.hora_fin : 'todo el día') + (b.dias ? ' · ' + b.dias.split(',').map(d => SEMT[d]).join(', ') : '')), el('small', {}, (b.sede ? SEDES[b.sede] : 'Ambas sedes') + ' · ' + nomMan(b.manicurista))))), 'No hay bloqueos.'),
+    el('button', { class: 'btn', on: () => fBloq({ desde: hoy, hasta: hoy }) }, 'Agregar bloqueo')];
+};
+function fBloq(b) {
+  const ds = (b.dias || '').split(',');
+  hoja(b.id ? 'Editar bloqueo' : 'Nuevo bloqueo', [campo('Motivo', { name: 'motivo', value: b.motivo || '', placeholder: 'Almuerzo, feriado, vacaciones…' }), selec('Sede', 'sede', [['', 'Ambas sedes'], ...Object.entries(SEDES)], b.sede || ''), selec('Manicurista', 'manicurista', [['', 'Todas'], ...D.manicuristas.map(m => [m.id, m.nombre])], b.manicurista || ''),
+    el('div', { class: 'dos-col' }, campo('Desde', { name: 'desde', type: 'date', value: b.desde || '' }), campo('Hasta (vacío = siempre)', { name: 'hasta', type: 'date', value: b.hasta || '' }), campo('Hora inicio', { name: 'hora_ini', type: 'time', value: b.hora_ini || '' }), campo('Hora fin', { name: 'hora_fin', type: 'time', value: b.hora_fin || '' })),
+    el('p', { class: 'sub' }, 'Sin horas = todo el día.'), el('label', { class: 'c', style: 'margin:0' }, 'Solo estos días de la semana (ninguno = todos)'), el('div', { class: 'dias-chk' }, SEM.map(d => el('label', {}, el('input', { type: 'checkbox', name: 'w_' + d, checked: ds.includes(d) }), el('span', {}, SEMT[d]))))],
+    f => { const o = { id: b.id, dias: SEM.filter(d => f.elements['w_' + d].checked).join(',') }; ['motivo', 'sede', 'manicurista', 'desde', 'hasta', 'hora_ini', 'hora_fin'].forEach(k => { o[k] = v(f, k); }); return item('Bloqueos', o); }, quitar('Bloqueos', b.id));
+}
+
+// ============ ADELANTO ============
+VISTAS.adelanto = () => {
+  const c = D.config, ks = ['adelanto_activo', 'adelanto_modo', 'adelanto_monto', 'pago_titular', 'yape_numero', 'plin_numero', 'auto_confirmar', 'retener_min', 'captura_min', 'bloquear_pendientes', 'push_pendientes'];
+  return [el('h1', {}, 'Adelanto'), !D.llaves.gemini && el('div', { class: 'motivo' }, 'Falta GEMINI_API_KEY en las Propiedades del script. Sin ella, todas las capturas quedarán por revisar.'), formulario([
+    el('div', { class: 'carta' }, interruptor('Pedir adelanto', 'La cita se confirma al validar el pago', 'adelanto_activo', si(c.adelanto_activo)), selec('Monto', 'adelanto_modo', [['fijo', 'Fijo para todos los servicios'], ['servicio', 'Según cada servicio']], c.adelanto_modo), campo('Monto fijo o por defecto (S/)', { name: 'adelanto_monto', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: c.adelanto_monto })),
+    el('div', { class: 'carta' }, campo('Titular (nombre completo, como sale al yapear)', { name: 'pago_titular', value: c.pago_titular }), el('div', { class: 'dos-col' }, campo('Número de Yape', { name: 'yape_numero', inputMode: 'tel', value: c.yape_numero }), campo('Número de Plin', { name: 'plin_numero', inputMode: 'tel', value: c.plin_numero }))),
+    el('div', { class: 'carta' }, interruptor('Confirmar automáticamente', 'Si se apaga, tú apruebas cada captura', 'auto_confirmar', si(c.auto_confirmar)), interruptor('Mostrar pendientes en el calendario', 'Con ⏳, para que nadie tome ese horario', 'bloquear_pendientes', si(c.bloquear_pendientes)), interruptor('Avisar al personal si hay algo por revisar', '', 'push_pendientes', si(c.push_pendientes)), el('div', { class: 'dos-col', style: 'margin-top:10px' }, campo('Guardar el horario (min)', { name: 'retener_min', type: 'number', min: 3, value: c.retener_min }), campo('Tolerancia de la captura (min)', { name: 'captura_min', type: 'number', min: 0, value: c.captura_min })))],
+    f => cfgForm(f, ks).then(recargar))];
+};
+
+// ============ CLIENTAS ============
+VISTAS.clientas = () => {
+  const caja = el('div'), q = el('input', { type: 'search', placeholder: 'Nombre, celular o Instagram', 'aria-label': 'Buscar clienta' }); let t, n = 0;
+  const buscar = () => { const y = ++n; caja.replaceChildren(el('div', { class: 'vacio' }, 'Buscando…')); adm('clientas', { q: q.value }).then(r => { if (y !== n) return; caja.replaceChildren(el('p', { class: 'sub' }, r.total + ' clientas' + (r.total > r.clientas.length ? ', se muestran ' + r.clientas.length : '')), lista(r.clientas.map(c => el('div', { class: 'fila' }, el('div', {}, el('b', {}, c.nombre || '@' + c.ig), el('small', {}, [c.telefono, c.ig && '@' + c.ig].filter(Boolean).join(' · ')), el('small', {}, c.visitas + (c.visitas === '1' ? ' visita' : ' visitas') + (c.ultima ? (c.ultima > new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10) ? ' · próxima cita ' : ' · última cita ') + c.ultima.split('-').reverse().join('/') : ''))), si(c.nueva) && el('span', { class: 'chip r' }, 'Nueva'), pack(c))), 'No hay clientas con ese dato.')); }).catch(e => { if (y === n) caja.replaceChildren(el('div', { class: 'vacio' }, e.message)); }); };
+  const pack = c => { const b = el('button', { class: 'chip ' + (si(c.packs) ? 'ok' : ''), style: 'min-height:36px', 'aria-pressed': String(si(c.packs)), on: async () => { const x = !si(c.packs); b.disabled = true; try { await adm('packs', { telefono: c.telefono, ig: c.ig, valor: x }); c.packs = x ? 'SI' : 'NO'; b.className = 'chip ' + (x ? 'ok' : ''); b.textContent = x ? 'Ve packs' : 'Sin packs'; } catch (e) { aviso(e.message); } b.disabled = false; } }, si(c.packs) ? 'Ve packs' : 'Sin packs'); return b; };
+  q.oninput = () => { clearTimeout(t); t = setTimeout(buscar, 400); }; buscar();
+  const s = el('button', { class: 'btn dos', on: () => con(s, async () => { const r = await adm('sincronizar'); aviso(r.total + ' clientas actualizadas'); buscar(); }) }, 'Actualizar desde el calendario');
+  return [el('h1', {}, 'Clientas'), el('p', { class: 'sub' }, 'Se actualiza sola cada madrugada con las citas que tienen Instagram o celular. "Ve packs" le permite reservar un pack de primera visita aunque ya esté registrada.'), el('div', { class: 'c' }, q), el('div', { style: 'margin:12px 0' }, s), caja];
+};
+
+// ============ SALÓN ============
+VISTAS.salon = () => {
+  const c = D.config, ks = ['whatsapp', 'instagram', 'dir_miraflores', 'dir_surco', 'nuevas_ven_todo', 'interna_cupos', 'interna_invalidar', 'url_admin'];
+  const url = c.url_admin || location.href.split(/[?#]/)[0], hojaI = el('input', { placeholder: 'https://docs.google.com/spreadsheets/…', type: 'url' }), res = el('div');
+  const bi = el('button', { class: 'btn dos', on: () => con(bi, async () => { const r = await adm('importar', { hoja: hojaI.value }); await recargar(); aviso('Importado: ' + r.manicuristas + ' manicuristas y ' + r.servicios + ' servicios'); }) }, 'Importar');
+  const bp = el('button', { class: 'btn dos', on: () => con(bp, async () => { const r = await adm('probar'); res.replaceChildren(lista(r.pruebas.map(p => el('div', { class: 'fila' }, el('div', {}, el('b', {}, p.nombre), el('small', {}, p.detalle)), el('span', { class: 'chip ' + (p.ok ? 'ok' : 'mal') }, p.ok ? 'Bien' : 'Falla'))), '')); }) }, 'Probar conexiones');
+  return [el('h1', {}, 'Salón'), formulario([
+    el('div', { class: 'carta' }, el('div', { class: 'dos-col' }, campo('WhatsApp', { name: 'whatsapp', inputMode: 'tel', value: c.whatsapp }), campo('Instagram', { name: 'instagram', value: c.instagram, autocapitalize: 'none' })), campo('Dirección Miraflores', { name: 'dir_miraflores', value: c.dir_miraflores }), campo('Dirección Surco', { name: 'dir_surco', value: c.dir_surco }), interruptor('Las clientas nuevas ven todos los servicios', 'Si se apaga, solo ven los packs', 'nuevas_ven_todo', si(c.nuevas_ven_todo))),
+    el('div', { class: 'carta' }, el('b', {}, 'App interna'), interruptor('Respetar "Manicuristas por día"', D.llaves.interna ? 'Usa el cupo que ajustas en ⚙️' : 'Primero pon INTERNA_TOKEN en las Propiedades del script', 'interna_cupos', si(c.interna_cupos)), interruptor('Refrescar su caché al instante', 'Requiere agregar la acción "invalidar"', 'interna_invalidar', si(c.interna_invalidar)), el('div', { style: 'height:8px' }), campo('Dirección de este admin (para los avisos)', { name: 'url_admin', type: 'url', value: url }))],
+    f => cfgForm(f, ks).then(recargar)),
+    el('h2', {}, 'Conexiones'), el('p', { class: 'sub' }, 'Envía un aviso de prueba a todo el personal.'), bp, el('div', { style: 'height:12px' }), res,
+    el('h2', {}, 'Traer datos de la app interna'), el('p', { class: 'sub' }, 'Pega el enlace de su Google Sheet. Llegan inactivos y ocultos: completa sede, horario, duración y precio.'), el('div', { class: 'c' }, hojaI), el('div', { style: 'height:10px' }), bi,
+    el('h2', {}, 'Sesión'), el('button', { class: 'btn mal', on: () => { try { localStorage.removeItem('essence_admin'); } catch (e) {} sesion = ''; entrar(); } }, 'Cerrar sesión')];
+};
+
+// ============ INICIO ============
+if (!/^https?:/.test(window.API_URL || '')) $('app').replaceChildren(el('div', { class: 'pin' }, el('h1', {}, 'Falta conectar la app'), el('p', {}, 'Pega la URL del Apps Script en config.js.')));
+else if (sesion) { $('app').replaceChildren(el('div', { class: 'pin' }, 'Cargando…')); recargar().then(pintar).catch(e => { if (e.codigo !== 'SESION') entrar(e.message); }); }
+else entrar();
+</script>
+</body>
+</html>
