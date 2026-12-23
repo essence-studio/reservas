@@ -141,7 +141,7 @@ function semana(o, pre, conSede) {
     const m = /^(\d\d?:\d\d)-(\d\d?:\d\d)(?:@(\w+))?$/.exec(o[d] || ''), on = !!m, z = x => x.padStart(5, '0');
     const c = el('input', { type: 'checkbox', name: pre + d, checked: on }), a = selHora(pre + d + 'a', z(m ? m[1] : '10:00'), 'Desde'), b = selHora(pre + d + 'b', z(m ? m[2] : '20:00'), 'Hasta');
     const h = el('div', { class: 'horas' }, a, 'a', b, conSede && el('select', { class: 'sede', name: pre + d + 's', 'aria-label': 'Sede ese día' }, [['', 'Ambas sedes'], ['miraflores', 'Miraflores'], ['surco', 'Surco']].map(([k, t]) => el('option', { value: k, selected: k === (m && m[3] || '') }, t))));
-    h.hidden = !on; h.style.display = on ? '' : 'none'; c.onchange = () => { h.style.display = c.checked ? '' : 'none'; };
+    h.style.display = on ? '' : 'none'; c.onchange = () => { h.style.display = c.checked ? '' : 'none'; };
     return el('div', { class: 'dia' }, el('label', { class: 'sw' }, SEMT[d], c), h);
   });
   return [filas, el('button', { type: 'button', class: 'x', on: ev => { const f = ev.target.form; SEM.slice(1, 6).forEach(d => { ['', 'a', 'b', 's'].forEach(k => { const x = f.elements[pre + 'lun' + k], y = f.elements[pre + d + k]; if (x && y) { if (x.type === 'checkbox') { y.checked = x.checked; y.onchange(); } else y.value = x.value; } }); }); } }, 'Copiar lunes a martes–sábado')];
