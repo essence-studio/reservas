@@ -402,7 +402,7 @@ PANTALLAS.pago = () => {
   b.onclick = async () => {
     ocupado(b, 'Validando tu pago'); archivo.disabled = true; $('atras').disabled = true; $('err').textContent = '';
     try {
-      const j = await api('pagar', { id: r.id, token: r.token, imagen }, true, 90000);
+      const j = await api('pagar', { id: r.id, token: r.token, imagen, total: !!($('total') && $('total').checked) }, true, 90000);
       guardar(j.reserva);
       if (j.reintentar) { aviso(j.reintentar); return ir('pago'); }
       ir('fin');
@@ -416,7 +416,7 @@ PANTALLAS.pago = () => {
   return [
     el('div', { class: 'monto' }, el('h1', { style: 'font-size:17px;letter-spacing:0;font-weight:600' }, 'Adelanto para confirmar'), el('b', { class: 'num' }, soles(r.adelanto)), tiempo),
     el('div', { class: 'ficha' }, num('Yape', p.yape), num('Plin', p.plin), el('div', {}, el('span', {}, 'A nombre de'), el('b', {}, p.titular || ''))),
-    r.precio > r.adelanto && el('p', { class: 'nota' }, 'Se descuenta de tu servicio. Si prefieres, puedes pagar el total: ' + soles(r.precio) + '.'),
+    r.precio > r.adelanto && el('label', { style: 'display:flex;align-items:center;gap:12px;min-height:44px' }, el('input', { type: 'checkbox', id: 'total', style: 'width:24px;height:24px;margin:0;flex:none;accent-color:#B4586B' }), 'Pagué el total del servicio: ' + soles(r.precio)),
     subir, el('p', { class: 'error', id: 'err', role: 'alert', style: 'margin-top:10px' }),
     el('div', { class: 'pie' }, b)
   ];
