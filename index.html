@@ -77,6 +77,20 @@
   .serv { width:100%; min-height:62px; display:flex; align-items:center; gap:14px; padding:11px 18px; text-align:left; border-top:1px solid var(--linea); }
   .grupo .serv:first-of-type { border-top:0; } .serv:active,.serv.elegida { background:#FFF4F6; }
   .serv span { flex:1; min-width:0; font-size:16px; line-height:1.3; } .serv small { display:block; font-size:14px; color:var(--suave); margin-top:1px; } .serv em { flex:none; font-style:normal; font-weight:600; font-size:16px; }
+  .marca-ok { flex:none; width:26px; height:26px; border-radius:50%; border:2px solid #D9B4BB; display:grid; place-items:center; color:#fff; transition:background .15s, border-color .15s; } .marca-ok svg { width:14px; height:14px; opacity:0; }
+  [aria-checked=true] > .marca-ok { background:var(--rosa); border-color:var(--rosa); } [aria-checked=true] > .marca-ok svg { opacity:1; }
+  .serv[aria-checked=true] { background:#FFF4F6; } .serv[aria-checked=true] span { font-weight:600; } .serv[aria-checked=true] small { font-weight:400; }
+  .op.pack[aria-checked=true] { border-color:var(--rosa); }
+  .cab u { flex:none; min-width:26px; height:26px; padding:0 8px; border-radius:99px; background:var(--rosa); color:#fff; font-size:15px; font-weight:600; text-decoration:none; display:grid; place-items:center; } .abre .cab u { background:#fff; color:var(--rosa-hondo); }
+  .pedido { margin:0 0 8px; background:var(--carta); border:1.5px solid #D9A3AD; border-radius:var(--radio); overflow:hidden; }
+  .pedido div { display:flex; align-items:center; gap:12px; min-height:62px; padding:10px 10px 10px 18px; border-top:1px solid var(--linea); } .pedido div:first-child { border:0; }
+  .pedido span { flex:1; min-width:0; font-weight:600; line-height:1.3; } .pedido small { display:block; font-weight:400; font-size:14px; color:var(--suave); } .pedido button { flex:none; min-height:40px; padding:4px 14px; border-radius:99px; background:var(--velo); color:var(--rosa-hondo); font-size:15px; font-weight:600; }
+  .pedido p { margin:0; padding:18px; color:var(--suave); }
+  .cuenta-sel { position:sticky; bottom:0; z-index:3; margin:auto -20px calc(-28px - env(safe-area-inset-bottom)); padding:12px 20px calc(14px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:14px; background:#fff; border-top:1px solid var(--linea); box-shadow:0 -6px 20px #99455814; }
+  .cuenta-sel div { flex:1; min-width:0; } .cuenta-sel b { display:block; font-size:17px; } .cuenta-sel small { display:block; font-size:14px; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .cuenta-sel .btn { width:auto; min-height:52px; padding:10px 26px; }
+  .reloj { position:sticky; top:8px; z-index:3; margin:4px 0 20px; padding:14px 18px 17px; border-radius:var(--radio); background:var(--rosa); color:#fff; display:flex; align-items:center; gap:14px; overflow:hidden; box-shadow:0 6px 18px #99455833; transition:background .3s; }
+  .reloj div { flex:1; min-width:0; } .reloj b { display:block; font-size:18px; line-height:1.25; } .reloj small { display:block; margin-top:2px; font-size:15px; line-height:1.3; } .reloj strong { flex:none; font-size:44px; line-height:1; letter-spacing:-1.5px; font-weight:700; }
+  .reloj i { position:absolute; left:0; bottom:0; height:5px; background:#ffffffb3; transition:width 1s linear; } .reloj.urge { background:#B3261E; } .reloj.urge strong { animation:late 1s ease-in-out infinite; } @keyframes late { 50% { transform:scale(1.07); } } .reloj.fin { background:#5E4A4E; }
   .guia { margin:0; padding:16px 18px; border-radius:var(--radio); background:var(--velo); font-size:16px; } .guia b { display:block; margin-bottom:4px; } .guia .btn { margin-top:12px; background:#fff; color:var(--rosa-hondo); min-height:48px; font-size:16px; }
   .otras { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; } .otras > * { min-height:46px; padding:8px 12px; border-radius:14px; border:1.5px solid var(--linea); background:var(--carta); color:var(--rosa-hondo); font-size:15px; font-weight:600; display:grid; place-items:center; text-align:center; text-decoration:none; }
 
@@ -210,6 +224,11 @@ if (igOk(igLink)) {
 }
 const e = { paso: 'sede', sede: '', nueva: false, telefono: yo.telefono || '', ig: yo.ig || '', nombre: yo.nombre || '', servicio: null, man: null, fecha: '', hora: null, reserva: null, idem: '' };
 
+// Servicios que ya le dijo a Mora (vienen en el enlace: ?s=id1,id2)
+const guardados = ls.get('sel'), delLink = (link.get('s') || '').split(',').filter(x => /^[\w-]{3,40}$/.test(x)).slice(0, 8);
+if (delLink.length) ls.set('sel', { ids: delLink, t: Date.now() });
+e.sel = delLink.length ? delLink : guardados && Date.now() - guardados.t < 7200000 ? guardados.ids : [];
+e.deMora = e.sel.length > 0;
 let fotos = ls.get('fotos') || {};
 function cargarCfg() {
   api('fotos').then(r => { fotos = r.fotos; ls.set('fotos', fotos); }).catch(() => {});
@@ -219,6 +238,13 @@ function cargarCfg() {
 }
 /** Reconoce a la clienta por su Instagram: ¿es su primera visita? */
 let quien = Promise.resolve(), quienIg = '';
+/** Varios servicios como si fueran uno: se suman tiempo y precio */
+function componer(ids) {
+  const l = ids.map(id => cfg.servicios.find(s => s.id === id)).filter(Boolean);
+  if (l.length < 2) return l[0] || null;
+  const suma = k => Math.round(l.reduce((t, s) => t + s[k], 0) * 100) / 100;
+  return { id: l.map(s => s.id).join(','), nombre: l.map(s => s.nombre).join(' + '), varios: l.length, duracion: suma('duracion'), precio: l.every(s => s.precio) ? suma('precio') : 0, solo_nuevas: l.some(s => s.solo_nuevas), adelanto: Math.max(...l.map(s => s.adelanto)) };
+}
 function reconocer() {
   const ig = limpiarIg(e.ig);
   if (!igOk(ig)) { e.nueva = false; quienIg = ''; return (quien = Promise.resolve()); }
@@ -282,7 +308,7 @@ function pintarResumen() {
   r.replaceChildren();
   if (e.paso === 'sede' || e.paso === 'pago' || e.paso === 'fin') return;
   if (e.sede) c.push([nombreSede(e.sede), 'sede']);
-  if (e.servicio && i('servicio')) c.push([e.servicio.nombre, 'servicio']);
+  if (e.servicio && i('servicio')) c.push([e.servicio.varios ? e.servicio.varios + ' servicios' : e.servicio.nombre, 'servicio']);
   if (e.man && i('manicurista')) c.push([e.man.nombre, 'manicurista']);
   if (e.fecha && i('fecha')) c.push([diaCorto(e.fecha), 'fecha']);
   if (e.hora != null && i('hora')) c.push([hora(e.hora), 'hora']);
@@ -376,10 +402,36 @@ const icono = n => el('span', { class: 'ico', 'aria-hidden': 'true' }, svg('<svg
 
 PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 'Cargando servicios', () => {
   const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva), otros = cfg.servicios.filter(s => !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length));
-  const tomar = s => ev => { if (!e.servicio || e.servicio.id !== s.id) { e.fecha = ''; e.hora = null; } e.servicio = s; pedirDispo(true); elegir(ev.currentTarget, sigue); };
-  const fila = s => el('button', { class: 'serv' + (e.servicio && e.servicio.id === s.id ? ' elegida' : ''), on: tomar(s) }, el('span', {}, s.nombre, el('small', {}, [s.descripcion, dura(s.duracion)].filter(Boolean).join(' · '))), s.precio ? el('em', { class: 'num' }, soles(s.precio)) : null);
-  const op = s => el('button', { class: 'op pack', on: tomar(s) }, icono('Packs'),
-    el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.descripcion && el('small', {}, s.descripcion), el('small', {}, dura(s.duracion))), s.precio ? el('div', { class: 'precio num' }, soles(s.precio)) : null);
+  const todos = [...packs, ...otros], palomita = () => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>')); m.style.flex = 'none'; return m; };
+  e.sel = e.sel.filter(id => todos.some(s => s.id === id));
+  if (!e.sel.length) e.deMora = false;
+  const filas = [], cuentas = [];
+  const alternar = s => () => {
+    if (e.sel.includes(s.id)) e.sel = e.sel.filter(x => x !== s.id);
+    else if (e.sel.length >= 8) return aviso('Puedes elegir hasta 8 servicios.');
+    else e.sel = (s.solo_nuevas ? e.sel.filter(x => !packs.some(p => p.id === x)) : e.sel).concat(s.id);   // un solo pack
+    refrescarSel();
+  };
+  const casilla = (s, clase, ...h) => { const b = el('button', { class: clase, role: 'checkbox', on: alternar(s) }, ...h); filas.push([s.id, b]); return b; };
+  const fila = s => casilla(s, 'serv', palomita(), el('span', {}, s.nombre, el('small', {}, [s.descripcion, dura(s.duracion)].filter(Boolean).join(' · '))), s.precio ? el('em', { class: 'num' }, soles(s.precio)) : null);
+  const op = s => casilla(s, 'op pack', icono('Packs'),
+    el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.descripcion && el('small', {}, s.descripcion), el('small', {}, dura(s.duracion) + (s.precio ? ' · ' + soles(s.precio) : ''))), palomita());
+  const pedido = el('div', { class: 'pedido' }), n1 = el('b'), n2 = el('small');
+  const barra = el('div', { class: 'cuenta-sel', role: 'status' }, el('div', {}, n1, n2), el('button', { class: 'btn', on: () => {
+    const c = componer(e.sel);
+    if (!c) return;
+    if (!e.servicio || e.servicio.id !== c.id) { e.fecha = ''; e.hora = null; }
+    e.servicio = c; pedirDispo(true); sigue();
+  } }, 'Continuar'));
+  const refrescarSel = () => {
+    const c = componer(e.sel);
+    filas.forEach(([id, b]) => b.setAttribute('aria-checked', String(e.sel.includes(id))));
+    cuentas.forEach(([l, u]) => { const k = l.filter(s => e.sel.includes(s.id)).length; u.hidden = !k; u.textContent = k; });
+    barra.hidden = !c;
+    if (c) { n1.textContent = (c.varios ? c.varios + ' servicios' : '1 servicio') + (c.precio ? ' · ' + soles(c.precio) : ''); n2.textContent = dura(c.duracion) + ' · ' + c.nombre; }
+    const l = e.sel.map(id => todos.find(s => s.id === id));
+    pedido.replaceChildren(...(l.length ? l.map(s => el('div', {}, el('span', {}, s.nombre, el('small', {}, dura(s.duracion) + (s.precio ? ' · ' + soles(s.precio) : ''))), el('button', { 'aria-label': 'Quitar ' + s.nombre, on: alternar(s) }, 'Quitar'))) : [el('p', {}, 'Elige abajo lo que quieres hacerte.')]));
+  };
   if (!packs.length && !otros.length) return [el('h1', {}, 'Pronto abrimos la agenda'), el('p', { class: 'bajada' }, 'Todavía no hay servicios para reservar en línea. Escríbenos y te agendamos.'), contacto('Hola, quiero reservar una cita')];
   // Categorías que ve la clienta, en este orden. Lo que no calce va a "Otros".
   const CATS = [['Promos', /^promo/i], ['Manos', /^mano/i], ['Pies', /^pie/i], ['Cabello', /^cabel/i], ['Pestañas y cejas', /^(pesta|ceja)/i], ['Depilaciones', /^depil/i], ['Otros', /^/]];
@@ -389,15 +441,17 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     if (!l.length) return null;
     const min = Math.min(...l.map(s => s.precio || Infinity));
     const lista = el('div', {}, l.map(fila));
-    const b = el('button', { class: 'cab', on: () => abrir.forEach(f => f(n)) }, icono(n), el('div', { class: 'cuerpo' }, el('b', {}, n), el('small', {}, l.length + (l.length === 1 ? ' servicio' : ' servicios') + (min < Infinity ? ', desde ' + soles(min) : ''))), el('i', { 'aria-hidden': 'true' }));
+    const u = el('u', { 'aria-hidden': 'true' }); cuentas.push([l, u]);
+    const b = el('button', { class: 'cab', on: () => abrir.forEach(f => f(n)) }, icono(n), el('div', { class: 'cuerpo' }, el('b', {}, n), el('small', {}, l.length + (l.length === 1 ? ' servicio' : ' servicios') + (min < Infinity ? ', desde ' + soles(min) : ''))), u, el('i', { 'aria-hidden': 'true' }));
     const g = el('div', { class: 'grupo' }, b, lista);
     const ver = si => { lista.hidden = !si; g.classList.toggle('abre', si); b.setAttribute('aria-expanded', String(si)); };
     abrir.push(x => { const si = x === n && lista.hidden; ver(si); if (si) setTimeout(() => g.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); });
-    ver(!!e.servicio && !e.servicio.solo_nuevas && cat(e.servicio) === n);
+    ver(!e.deMora && l.some(s => s.id === e.sel[e.sel.length - 1]));
     return g;
   });
-  return [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Toca una categoría para ver sus servicios.'),
-    packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op), el('h2', {}, 'Todos los servicios')] : null, grupos];
+  refrescarSel();
+  return [e.deMora ? [el('h1', {}, 'Confirma tus servicios'), el('p', { class: 'bajada' }, 'Esto es lo que nos pediste por Instagram. Quita o agrega lo que quieras.'), pedido] : [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Puedes elegir más de un servicio.')],
+    packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op)] : null, e.deMora || packs.length ? el('h2', {}, e.deMora ? 'Agregar algo más' : 'Todos los servicios') : null, grupos, barra];
 });
 
 PANTALLAS.manicurista = () => {
@@ -411,7 +465,7 @@ const libres = d => d[e.man ? e.man.id : ''] || {};
 PANTALLAS.fecha = () => conDatos(() => pedirDispo(), 'Buscando días libres', d => {
   const l = libres(d), hoy = lima(Date.now()).fecha, con = Object.keys(l).filter(f => l[f].length).sort();
   if (!con.length) return [el('h1', {}, 'Sin espacio por ahora'), el('p', { class: 'bajada' }, e.man ? e.man.nombre + ' no tiene horarios libres en estos días.' : 'No quedan horarios libres en ' + nombreSede(e.sede) + ' en estos días.'),
-    el('div', { class: 'pie' }, e.man && el('button', { class: 'btn', on: () => { e.man = null; ir('fecha'); } }, 'Ver con cualquiera'), el('button', { class: 'btn dos', on: () => ir('sede', true) }, 'Cambiar de sede'))];
+    el('div', { class: 'pie' }, e.man && el('button', { class: 'btn', on: () => { e.man = null; ir('fecha'); } }, 'Ver con cualquiera'), e.servicio.varios && el('button', { class: 'btn dos', on: () => ir('servicio', true) }, 'Quitar algún servicio (dura ' + dura(e.servicio.duracion) + ')'), el('button', { class: 'btn dos', on: () => ir('sede', true) }, 'Cambiar de sede'))];
   const g = el('div', { class: 'dias' }, ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map(x => el('span', { 'aria-hidden': 'true' }, x)));
   for (let i = 0; i < (deFecha(hoy).getUTCDay() + 6) % 7; i++) g.append(el('i'));
   for (let i = 0; i <= cfg.dias_max; i++) {
@@ -449,11 +503,11 @@ async function reservar(b) {
   ocupado(b, 'Reservando');
   try {
     const r = await api('reservar', { sede: e.sede, servicio: e.servicio.id, manicurista: e.man ? e.man.id : '', fecha: e.fecha, hora: e.hora, nombre: e.nombre, telefono: e.telefono, ig: e.ig, primera: e.nueva, idem: e.idem }, true, 45000);
-    guardar(r.reserva);
+    guardar(r.reserva); ls.set('sel', null);
     ir(e.reserva.estado === 'RETENIDA' ? 'pago' : 'fin');
   } catch (err) {
     if (err.codigo === 'OCUPADO') { aviso(err.message); e.hora = null; pedirDispo(true); return ir('hora', true); }
-    if (err.codigo === 'NO_NUEVA') { aviso(err.message); e.nueva = false; e.servicio = null; return ir('servicio', true); }
+    if (err.codigo === 'NO_NUEVA') { aviso(err.message); e.nueva = false; e.servicio = null; e.deMora = false; return ir('servicio', true); }
     libre(b); $('err').textContent = err.message;
   }
 }
@@ -472,13 +526,19 @@ function soltar() {
 PANTALLAS.pago = () => {
   const r = e.reserva, p = cfg.pago || {};
   let imagen = null;
-  const tiempo = el('span', { class: 'num' }), subir = el('label', { class: 'subir' }), b = el('button', { class: 'btn', disabled: true }, 'Enviar captura');
+  const tiempo = el('strong', { class: 'num' }), tit = el('b'), sub = el('small'), linea = el('i'), relojito = el('div', { class: 'reloj', role: 'timer' }, el('div', {}, tit, sub), tiempo, linea), total = Math.max(60, (p.minutos || 10) * 60);
+  const subir = el('label', { class: 'subir' }), b = el('button', { class: 'btn', disabled: true }, 'Enviar captura');
   const archivo = el('input', { type: 'file', accept: 'image/*' });
   const vacio = () => subir.replaceChildren(archivo, 'Subir captura del pago', el('small', {}, 'Que se vean monto, fecha y nº de operación'));
   vacio();
   const tic = () => {
     const s = Math.round((r.expira - (Date.now() - r.desfase)) / 1000);
-    tiempo.textContent = s > 0 ? 'Guardamos tu horario por ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'Se acabó el tiempo. Si ya pagaste, sube tu captura igual.';
+    const viva = s > 0, urge = viva && s <= 180;
+    tiempo.textContent = viva ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:00';
+    const t1 = !viva ? 'Tu horario ya no está guardado' : urge ? '¡Apúrate! Tu horario se libera en' : 'Guardamos tu horario por', t2 = !viva ? 'Si ya pagaste, sube tu captura igual y lo revisamos.' : urge ? 'Envía tu captura ahora para no perderlo.' : 'Paga y envía tu captura antes de que se acabe.';
+    if (tit.textContent !== t1) { tit.textContent = t1; sub.textContent = t2; }
+    relojito.className = 'reloj' + (urge ? ' urge' : viva ? '' : ' fin');
+    linea.style.width = Math.max(0, Math.min(100, s / total * 100)) + '%';
   };
   tic(); reloj = setInterval(tic, 1000);
   archivo.onchange = async () => {
@@ -504,9 +564,10 @@ PANTALLAS.pago = () => {
   const cuentas = p.cuentas || [{ numero: p.yape || p.plin, titular: p.titular }];
   const cuenta = (c, i) => [i ? el('h2', { style: 'margin:0 0 8px' }, 'O también puedes pagar a') : null, el('div', { class: 'ficha' }, el('div', {}, el('span', {}, 'Plin / Yape'), el('b', { class: 'num' }, c.numero), el('button', { class: 'copiar', type: 'button', 'aria-label': 'Copiar el número de ' + c.titular, on: ev => copiar(c.numero.replace(/\s/g, ''), ev.currentTarget) }, 'Copiar')), el('div', {}, el('span', {}, 'A nombre de'), el('b', {}, c.titular || '')))];
   return [
-    el('div', { class: 'monto' }, el('h1', { style: 'font-size:17px;letter-spacing:0;font-weight:600' }, 'Adelanto para confirmar'), el('b', { class: 'num' }, soles(r.adelanto)), tiempo),
+    relojito,
+    el('div', { class: 'monto' }, el('h1', { style: 'font-size:17px;letter-spacing:0;font-weight:600' }, 'Adelanto para confirmar'), el('b', { class: 'num' }, soles(r.adelanto))),
     cuentas.map(cuenta),
-    r.precio > r.adelanto && el('label', { style: 'display:flex;align-items:center;gap:12px;min-height:44px' }, el('input', { type: 'checkbox', id: 'total', style: 'width:24px;height:24px;margin:0;flex:none;accent-color:#B4586B' }), 'Pagué el total del servicio: ' + soles(r.precio)),
+    r.precio > r.adelanto && el('label', { style: 'display:flex;align-items:center;gap:12px;min-height:44px' }, el('input', { type: 'checkbox', id: 'total', style: 'width:24px;height:24px;margin:0;flex:none;accent-color:#B4586B' }), 'Pagué el total: ' + soles(r.precio)),
     subir, el('p', { class: 'error', id: 'err', role: 'alert', style: 'margin-top:10px' }),
     el('div', { class: 'pie' }, b)
   ];
@@ -604,7 +665,7 @@ function refrescar() {
 }
 function nueva() {
   e.reserva = null;
-  Object.assign(e, { sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '' });
+  Object.assign(e, { sel: [], deMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '' });
   ir('sede', true);
 }
 
@@ -626,7 +687,7 @@ function nueva() {
       await c;
       e.reserva = g; guardar(j.reserva);
       const s = e.reserva.estado;
-      e.sede = e.reserva.sede; e.servicio = cfg.servicios.find(x => x.nombre === e.reserva.servicio) || null;
+      e.sede = e.reserva.sede; e.sel = String(e.reserva.servicios || '').split(',').filter(Boolean); e.servicio = componer(e.sel) || cfg.servicios.find(x => x.nombre === e.reserva.servicio) || null;
       const t = lima(e.reserva.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(x => x.nombre === e.reserva.manicurista) || null; e.nueva = !!(e.servicio && e.servicio.solo_nuevas);
       if (s === 'RETENIDA' || (s === 'EXPIRADA' && e.reserva.adelanto)) return ir('pago');
       return ir('fin');
