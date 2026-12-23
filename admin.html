@@ -188,13 +188,23 @@ VISTAS.equipo = () => {
   const rep = Object.values(ab).filter(x => x.length > 1);
   return [el('h1', {}, 'Manicuristas'), el('p', { class: 'sub' }, 'Registra a todas, también a las que no se reservan en línea (déjalas inactivas).'),
     rep.map(x => el('div', { class: 'motivo' }, x.join(' y ') + ' comparten las 3 primeras letras. En el calendario no se distinguen: una cita de una bloquea a ambas. Cambia cómo escribes uno de los nombres, también en la app interna.')),
-    lista(D.manicuristas.map(m => el('button', { class: 'fila', on: () => fMan(m) }, el('div', {}, el('b', {}, '[' + m.nombre.slice(0, 3) + '] ' + m.nombre), el('small', {}, (m.sedes ? m.sedes.split(',').map(s => SEDES[s]).join(' y ') : 'Sin sede') + ' · ' + (SEM.filter(d => m[d]).map(d => SEMT[d]).join(', ') || 'sin días'))), el('span', { class: 'chip ' + (si(m.activa) ? 'ok' : '') }, si(m.activa) ? 'Activa' : 'Inactiva'))), 'Agrega a tu primera manicurista o impórtalas desde Salón.'),
+    lista(D.manicuristas.map(m => el('button', { class: 'fila', on: () => fMan(m) }, m.foto && el('img', { src: m.foto, alt: '', style: 'width:46px;height:46px;border-radius:50%;flex:none' }), el('div', {}, el('b', {}, '[' + m.nombre.slice(0, 3) + '] ' + m.nombre), el('small', {}, (m.sedes ? m.sedes.split(',').map(s => SEDES[s]).join(' y ') : 'Sin sede') + ' · ' + (SEM.filter(d => m[d]).map(d => SEMT[d]).join(', ') || 'sin días'))), el('span', { class: 'chip ' + (si(m.activa) ? 'ok' : '') }, si(m.activa) ? 'Activa' : 'Inactiva'))), 'Agrega a tu primera manicurista o impórtalas desde Salón.'),
     el('button', { class: 'btn', on: () => fMan({ activa: 'SI', sedes: 'miraflores', nombre: '' }) }, 'Agregar manicurista')];
 };
 function fMan(m) {
-  const s = m.sedes.split(',');
-  hoja(m.id ? m.nombre : 'Nueva manicurista', [campo('Nombre (igual que en la app interna)', { name: 'nombre', value: m.nombre }), interruptor('Miraflores', '', 's_miraflores', s.includes('miraflores')), interruptor('Surco', '', 's_surco', s.includes('surco')), interruptor('Activa', 'Aparece en la web y suma disponibilidad', 'activa', si(m.activa)), el('h2', { style: 'font-size:16px;margin:16px 0 4px' }, 'Días y horas'), semana(m, 'd_', true)],
-    f => { const sedes = Object.keys(SEDES).filter(x => f.elements['s_' + x].checked).join(','); if (!sedes && v(f, 'activa') === 'SI') throw new Error('Elige al menos una sede.'); return item('Manicuristas', Object.assign({ id: m.id, nombre: v(f, 'nombre'), activa: v(f, 'activa'), sedes }, leerSemana(f, 'd_'))); }, quitar('Manicuristas', m.id));
+   const s = m.sedes.split(',');
+  let foto = m.foto || '';
+  const ver = el('img', { alt: 'Foto', style: 'width:84px;height:84px;border-radius:50%;flex:none;object-fit:cover' }), quitarF = el('button', { type: 'button', class: 'x', on: () => { foto = ''; pintarF(); } }, 'Quitar'), txt = el('span');
+  const pintarF = () => { ver.hidden = quitarF.hidden = !foto; if (foto) ver.src = foto; txt.textContent = foto ? 'Cambiar foto' : 'Subir foto'; };
+  const cajaFoto = el('div', { style: 'display:flex;align-items:center;gap:14px;margin-bottom:16px' }, ver, el('label', { class: 'btn dos', style: 'cursor:pointer' }, txt, el('input', { type: 'file', accept: 'image/*', style: 'position:absolute;width:1px;height:1px;opacity:0', onchange: ev => {
+    const f = ev.target.files[0], i = new Image(); if (!f) return;
+    i.onload = () => { const l = Math.min(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 240; c.getContext('2d').drawImage(i, (i.naturalWidth - l) / 2, (i.naturalHeight - l) / 3, l, l, 0, 0, 240, 240); let q = .85; do { foto = c.toDataURL('image/jpeg', q); q -= .15; } while (foto.length > 44000 && q > .2); URL.revokeObjectURL(i.src); pintarF(); };
+    i.onerror = () => aviso('No se pudo abrir esa foto. Prueba con JPG o PNG.');
+    i.src = URL.createObjectURL(f); ev.target.value = '';
+  } })), quitarF);
+  pintarF();
+  hoja(m.id ? m.nombre : 'Nueva manicurista', [cajaFoto, campo('Nombre (igual que en la app interna)', { name: 'nombre', value: m.nombre }), interruptor('Miraflores', '', 's_miraflores', s.includes('miraflores')), interruptor('Surco', '', 's_surco', s.includes('surco')), interruptor('Activa', 'Aparece en la web y suma disponibilidad', 'activa', si(m.activa)), el('h2', { style: 'font-size:16px;margin:16px 0 4px' }, 'Días y horas'), semana(m, 'd_', true)],
+    f => { const sedes = Object.keys(SEDES).filter(x => f.elements['s_' + x].checked).join(','); if (!sedes && v(f, 'activa') === 'SI') throw new Error('Elige al menos una sede.'); return item('Manicuristas', Object.assign({ id: m.id, foto, nombre: v(f, 'nombre'), activa: v(f, 'activa'), sedes }, leerSemana(f, 'd_'))); }, quitar('Manicuristas', m.id));
 }
 
 // ============ SERVICIOS ============
