@@ -57,6 +57,7 @@
   .op .precio { font-weight:600; font-size:18px; white-space:nowrap; }
   .op.pack { background:var(--velo); border-color:var(--velo); }
   .op.pack small { color:#75545A; }
+  .op.marcada { border-color:var(--rosa); background:#FFF4F6; } .op.marcada .marca-ok { background:var(--rosa); border-color:var(--rosa); } .op.marcada .marca-ok svg { opacity:1; }
   .inicial { width:42px; height:42px; flex:none; border-radius:50%; display:grid; place-items:center; background:var(--velo); color:var(--rosa-hondo); font-weight:600; }
 
   .saludo { display:flex; align-items:center; gap:12px; margin:0 0 22px; padding:14px 16px 14px 18px; border-radius:var(--radio); background:var(--velo); }
@@ -249,6 +250,10 @@ const guardados = ls.get('sel'), delLink = (link.get('s') || '').split(',').filt
 if (delLink.length) ls.set('sel', { ids: delLink, t: Date.now() });
 e.sel = delLink.length ? delLink : guardados && Date.now() - guardados.t < 7200000 ? guardados.ids : [];
 e.deMora = e.sel.length > 0;
+// Sede que ya le dijo a Mora (?sede=surco): sale marcada, pero la puede cambiar
+const sedeLink = String(link.get('sede') || '').toLowerCase(), sedeG = ls.get('sede');
+if (/^(miraflores|surco)$/.test(sedeLink)) ls.set('sede', { id: sedeLink, t: Date.now() });
+e.sedeMora = /^(miraflores|surco)$/.test(sedeLink) ? sedeLink : sedeG && Date.now() - sedeG.t < 7200000 ? sedeG.id : '';
 e.dis = null;                                                  // null = sin responder · '' = básico incluido · 'mari' = el que aprobó Mari
 let fotos = ls.get('fotos') || {};
 function cargarCfg() {
@@ -369,15 +374,22 @@ function conDatos(promesa, texto, pintar) {
 // ============ PASOS ============
 PANTALLAS.sede = () => {
   const g = ls.get('reserva'), viva = g && g.inicio > Date.now() && (g.estado === 'CONFIRMADA' || g.estado === 'PENDIENTE');
+  const marcada = [e.sede, e.sedeMora].find(id => id && cfg.sedes.some(s => s.id === id)) || '';
   return [
     el('div', { class: 'marca' }, el('b', {}, 'Essence Studio'), el('span', {}, 'Miraflores y Surco, Lima')),
     viva && el('button', { class: 'op pack', on: () => { e.reserva = g; ir('fin'); refrescar(); } }, el('div', { class: 'cuerpo' }, el('b', {}, g.estado === 'PENDIENTE' ? 'Tu cita en revisión' : 'Tu próxima cita'), el('small', {}, diaCorto(lima(g.inicio).fecha) + ', ' + hora(lima(g.inicio).min) + ' · ' + nombreSede(g.sede)))),
     saludo(),
     el('h1', {}, '¿En qué sede te atendemos?'),
-    el('p', { class: 'bajada' }, 'Elige la que te quede más cerca.'),
-    cfg.sedes.map(s => el('button', { class: 'op', on: ev => { e.sede = s.id; e.sinIg = false; e.man = null; e.fecha = ''; e.hora = null; elegir(ev.currentTarget, sigue); } }, el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.direccion && el('small', {}, s.direccion), s.referencia && el('small', { style: 'color:var(--rosa-hondo)' }, 'Ref. ' + s.referencia))))
+    el('p', { class: 'bajada' }, marcada ? 'Dejamos marcada ' + nombreSede(marcada) + '. Si prefieres la otra, tócala.' : 'Elige la que te quede más cerca.'),
+    cfg.sedes.map(s => el('button', { class: 'op sede' + (s.id === marcada ? ' marcada' : ''), 'aria-pressed': String(s.id === marcada), on: ev => elegir(ev.currentTarget, () => irSede(s.id)) }, el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.direccion && el('small', {}, s.direccion), s.referencia && el('small', { style: 'color:var(--rosa-hondo)' }, 'Ref. ' + s.referencia)),
+      s.id === marcada && el('span', { class: 'marca-ok', 'aria-hidden': 'true' }, svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>')))),
+    marcada && el('div', { class: 'fijo' }, el('button', { class: 'btn', on: () => irSede(marcada) }, 'Continuar en ' + nombreSede(marcada)))
   ];
 };
+function irSede(id) {
+  if (e.sede !== id) { e.man = null; e.fecha = ''; e.hora = null; }
+  e.sede = id; e.sedeMora = id; e.sinIg = false; ls.set('sede', { id, t: Date.now() }); sigue();
+}
 function saludo() {
   if (!igOk(e.ig)) return null;
   const n = limpiarNombre(e.nombre).split(' ')[0], coma = n ? ', ' + may(n.toLowerCase()) : '';
