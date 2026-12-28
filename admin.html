@@ -71,7 +71,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const SEDES = { miraflores: 'Miraflores', surco: 'Surco' }, SEM = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'], SEMT = { lun: 'Lun', mar: 'Mar', mie: 'Mié', jue: 'Jue', vie: 'Vie', sab: 'Sáb', dom: 'Dom' };
-const TABS = [['reservas', 'Reservas'], ['disenos', 'Diseños'], ['equipo', 'Manicuristas'], ['servicios', 'Servicios'], ['horarios', 'Horarios'], ['bloqueos', 'Bloqueos'], ['adelanto', 'Adelanto'], ['clientas', 'Clientas'], ['salon', 'Salón']];
+const TABS = [['reservas', 'Reservas'], ['disenos', 'Por aprobar'], ['equipo', 'Manicuristas'], ['servicios', 'Servicios'], ['horarios', 'Horarios'], ['bloqueos', 'Bloqueos'], ['adelanto', 'Adelanto'], ['clientas', 'Clientas'], ['salon', 'Salón']];
 let D = null, tab = location.hash === '#disenos' ? 'disenos' : 'reservas', pendientes = 0, sesion = ''; try { sesion = localStorage.getItem('essence_admin') || ''; } catch (e) {}
 const si = v => /^si$/i.test(v);
 
@@ -201,12 +201,12 @@ VISTAS.disenos = () => {
     const listo = r.ultimas >= 30 && r.aciertos / r.ultimas >= .9, pct = r.ultimas ? Math.round(r.aciertos / r.ultimas * 100) : 0;
     const activar = si => async x => { if (await con(x, () => adm('config', { valores: { diseno_auto: si } })) === true) pintar(); };
     const b = r.auto ? el('button', { class: 'btn dos', on: ev => activar('NO')(ev.currentTarget) }, 'Volver a que decida Mari') : listo ? el('button', { class: 'btn', on: ev => activar('SI')(ev.currentTarget) }, 'Que Mora decida sola') : r.ultimas ? doble('Que Mora decida sola', 'Aún aprende. ¿Activar?', 'dos', activar('SI')) : null;
-    const fila = d => el('a', { class: 'fila', style: 'text-decoration:none;color:inherit', href: d.url }, el('div', {}, el('b', {}, d.nombre || '@' + d.ig), el('small', {}, d.creada + (d.diseno ? ' · ' + d.diseno + (Number(d.minutos) ? ' · +' + minutos(Number(d.minutos)) : '') : ''))), el('span', { class: 'chip r' }, d.diseno ? 'Corregir' : 'Ver foto'));
+    const fila = d => el('a', { class: 'fila', style: 'text-decoration:none;color:inherit', href: d.url }, el('div', {}, el('b', {}, d.nombre || '@' + d.ig), el('small', {}, d.creada + (d.tipo ? ' · ' + (d.diseno || d.pide || 'Cabello') + (d.diseno ? ' · S/ ' + d.precio + ' · ' + minutos(Number(d.minutos)) : '') : d.diseno ? ' · ' + d.diseno + (Number(d.minutos) ? ' · +' + minutos(Number(d.minutos)) : '') : ''))), el('span', { class: 'chip r' }, d.diseno ? 'Corregir' : d.tipo ? 'Poner precio' : 'Ver foto'));
     caja.replaceChildren(el('div', { class: 'carta' }, el('b', { style: 'font-size:18px' }, r.auto ? 'Mora decide sola' : listo ? 'Mora ya está lista' : 'Mora está aprendiendo'),
         el('p', { class: 'sub', style: 'margin:4px 0 ' + (b ? '12px' : '0') }, !r.ultimas ? 'Los diseños básicos los resuelve sola. Los demás se los manda a Mari y aprende de sus respuestas.' : 'Coincidió con Mari en ' + r.aciertos + ' de ' + r.ultimas + ' (' + pct + ' %).' + (r.cortos ? ' En ' + r.cortos + ' calculó menos tiempo del necesario.' : '') + (r.auto ? ' Las fotos dudosas las sigue viendo Mari.' : listo ? ' Ya puedes dejar que decida.' : ' La meta: 30 fotos con 90 % de aciertos.')), b),
-      el('h2', {}, 'Esperando a Mari'), lista(r.pendientes.map(fila), 'Ninguna foto por aprobar.'), ...(r.autos.length ? [el('h2', {}, 'Resueltos por Mora'), lista(r.autos.map(fila), '')] : []));
+      el('h2', {}, 'Esperando a Mari'), lista(r.pendientes.map(fila), 'Nada por aprobar.'), ...(r.hechos.length ? [el('h2', {}, 'Cabello con precio'), lista(r.hechos.map(fila), '')] : []), ...(r.autos.length ? [el('h2', {}, 'Resueltos por Mora'), lista(r.autos.map(fila), '')] : []));
   }).catch(e => { if (tab === 'disenos') caja.replaceChildren(el('div', { class: 'vacio' }, e.message)); });
-  return [el('h1', {}, 'Diseños'), caja];
+  return [el('h1', {}, 'Por aprobar'), caja];
 };
 
 // ============ MANICURISTAS ============
@@ -238,6 +238,13 @@ function fMan(m) {
 const esNivel = s => /^dise[nñ]/i.test(s.categoria || '');
 /** '' = se hace en ambas sedes; si no, la única sede donde se hace */
 const soloSede = s => { const l = Object.keys(SEDES).filter(x => (s.sedes || '').includes(x)); return l.length === 1 ? l[0] : ''; };
+/** Si los precios de cabello no están como los pasó el salón, ofrece ponerlos al día mostrando antes qué cambia */
+function listaCabello() {
+  const caja = el('div');
+  adm('cabello', { ver: true }).then(r => { if (tab !== 'servicios' || !r.cambios.length) return; const b = el('button', { class: 'btn', on: () => con(b, () => adm('cabello').then(recargar), 'Cabello al día').then(ok => { if (ok === true) pintar(); }) }, 'Aplicar');
+    caja.append(el('div', { class: 'carta', style: 'margin-bottom:18px' }, el('b', {}, 'Poner al día los precios de cabello'), el('ul', { style: 'margin:8px 0 14px;padding-left:20px' }, r.cambios.map(x => el('li', {}, x))), b)); }).catch(() => {});
+  return caja;
+}
 let verSedes = false;
 /** Todos los servicios con un botón por sede: se marcan y se guardan juntos */
 function vistaSedes() {
@@ -257,7 +264,7 @@ function vistaSedes() {
   return r;
 }
 VISTAS.servicios = () => verSedes ? vistaSedes() : [el('h1', {}, 'Servicios'), el('p', { class: 'sub' }, 'Solo los visibles aparecen en la web.'),
-  el('button', { class: 'btn dos', style: 'width:100%;margin-bottom:18px', on: () => { verSedes = true; pintar(); } }, 'Elegir en qué sede se hace cada uno'),
+  el('button', { class: 'btn dos', style: 'width:100%;margin-bottom:12px', on: () => { verSedes = true; pintar(); } }, 'Elegir en qué sede se hace cada uno'), listaCabello(),
   D.servicios.some(esNivel)
     ? [el('h2', {}, 'Niveles de diseño'), el('p', { class: 'sub' }, 'Suman tiempo y precio a los servicios de uñas.'), lista(D.servicios.filter(esNivel).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)).map(s => el('button', { class: 'fila', on: () => fServ(s) }, el('div', {}, el('b', {}, s.nombre), el('small', {}, '+' + s.duracion + ' min · ' + (s.precio ? '+S/ ' + s.precio : 'precio por confirmar'))), el('span', { class: 'chip ' + (si(s.visible) ? 'ok' : '') }, si(s.visible) ? 'Visible' : 'Oculto'))), ''), el('h2', {}, 'Todos los servicios')]
     : null,
@@ -266,9 +273,9 @@ VISTAS.servicios = () => verSedes ? vistaSedes() : [el('h1', {}, 'Servicios'), e
 
 function fServ(s) {
   hoja(s.id ? s.nombre : 'Nuevo servicio', [campo('Nombre', { name: 'nombre', value: s.nombre || '' }), campo('Descripción o qué incluye', { name: 'descripcion', value: s.descripcion || '' }),
-    el('div', { class: 'dos-col' }, campo('Duración (min)', { name: 'duracion', type: 'number', min: 5, step: 5, inputMode: 'numeric', value: s.duracion || '' }), campo('Precio (S/)', { name: 'precio', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.precio || '' }), campo('Categoría', { name: 'categoria', value: s.categoria || '' }), campo('Orden en la lista', { name: 'orden', type: 'number', inputMode: 'numeric', value: s.orden || '' })),
-    campo('Adelanto (S/). Vacío = el monto general', { name: 'adelanto', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.adelanto || '' }), interruptor('Solo clientas nuevas', 'Packs de primera visita', 'solo_nuevas', si(s.solo_nuevas)), !esNivel(s) && selec('Preguntar por el diseño', 'lleva_diseno', [['', 'Automático (servicios de uñas)'], ['SI', 'Sí'], ['NO', 'No']], s.lleva_diseno || ''), !esNivel(s) && selec('Dónde se hace', 'sedes', [['', 'En ambas sedes'], ...Object.entries(SEDES).map(([k, t]) => [k, 'Solo en ' + t])], soloSede(s)), interruptor('Visible en la web', '', 'visible', si(s.visible))],
-    f => { const o = { id: s.id }; if (f.elements.sedes) o.sedes = v(f, 'sedes'); ['nombre', 'descripcion', 'duracion', 'precio', 'categoria', 'orden', 'adelanto', 'solo_nuevas', 'visible'].forEach(k => { o[k] = v(f, k); }); if (f.elements.lleva_diseno) o.lleva_diseno = v(f, 'lleva_diseno'); return item('Servicios', o); }, quitar('Servicios', s.id));
+    el('div', { class: 'dos-col' }, campo('Duración (min)', { name: 'duracion', type: 'number', min: 5, step: 5, inputMode: 'numeric', value: s.duracion || '' }), campo('Precio o precio desde (S/)', { name: 'precio', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.precio || '' }), campo('Categoría', { name: 'categoria', value: s.categoria || '' }), campo('Orden en la lista', { name: 'orden', type: 'number', inputMode: 'numeric', value: s.orden || '' })),
+    campo('Adelanto (S/). Vacío = el monto general', { name: 'adelanto', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.adelanto || '' }), interruptor('Solo clientas nuevas', 'Packs de primera visita', 'solo_nuevas', si(s.solo_nuevas)), !esNivel(s) && selec('Preguntar por el diseño', 'lleva_diseno', [['', 'Automático (servicios de uñas)'], ['SI', 'Sí'], ['NO', 'No']], s.lleva_diseno || ''), !esNivel(s) && selec('Tipo de precio', 'precio_desde', [['', 'Automático (cabello y maquillaje: desde)'], ['NO', 'Fijo: se agenda directo'], ['SI', 'Desde: Mari pone precio y tiempo antes de agendar']], s.precio_desde || ''), !esNivel(s) && selec('Dónde se hace', 'sedes', [['', 'En ambas sedes'], ...Object.entries(SEDES).map(([k, t]) => [k, 'Solo en ' + t])], soloSede(s)), interruptor('Visible en la web', '', 'visible', si(s.visible))],
+    f => { const o = { id: s.id }; if (f.elements.sedes) o.sedes = v(f, 'sedes'); if (f.elements.precio_desde) o.precio_desde = v(f, 'precio_desde'); ['nombre', 'descripcion', 'duracion', 'precio', 'categoria', 'orden', 'adelanto', 'solo_nuevas', 'visible'].forEach(k => { o[k] = v(f, k); }); if (f.elements.lleva_diseno) o.lleva_diseno = v(f, 'lleva_diseno'); return item('Servicios', o); }, quitar('Servicios', s.id));
 }
 
 // ============ HORARIOS ============
