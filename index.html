@@ -135,6 +135,12 @@
   .subir input { position:absolute; width:1px; height:1px; opacity:0; }
   .subir:focus-within { outline:3px solid var(--rosa); outline-offset:2px; }
 
+  .fijo { position:sticky; bottom:0; z-index:4; margin:auto -20px calc(-28px - env(safe-area-inset-bottom)); padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--linea); box-shadow:0 -6px 20px #99455814; }
+  .fijo .error { min-height:0; margin:0 0 8px; } .fijo .error:empty { display:none; }
+  .subir.lista { flex-direction:row; justify-content:flex-start; gap:14px; min-height:0; padding:12px; margin-bottom:20px; border-style:solid; text-align:left; } .subir.lista img { width:64px; height:64px; object-fit:cover; flex:none; } .subir.lista b { display:block; }
+  .nivel { gap:14px; padding:14px 16px; } .nivel .ico { width:60px; height:60px; } .nivel .ico svg { width:46px; height:46px; } .nivel b { font-size:17px; } .nivel em { display:block; margin-top:4px; font-style:normal; font-size:15px; font-weight:600; color:var(--rosa-hondo); }
+  .nivel[aria-checked=true] { border-color:var(--rosa); background:#FFF4F6; }
+
   .centro { text-align:center; padding:26px 0 20px; }
   .sello { width:84px; height:84px; margin:0 auto 20px; border-radius:50%; background:var(--velo); display:grid; place-items:center; color:var(--rosa); }
   .sello svg path { stroke-dasharray:60; animation:trazo .6s .15s ease-out backwards; }
@@ -144,7 +150,7 @@
   @keyframes gira { to { transform:rotate(1turn); } }
   .espera { flex:1; display:grid; place-content:center; justify-items:center; gap:14px; color:var(--rosa); min-height:220px; }
   .espera p { margin:0; color:var(--suave); }
-  .aviso { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translate(-50%,120px); width:max-content; max-width:calc(100% - 40px); padding:13px 20px; border-radius:16px; background:#2C2426; color:#fff; font-size:15px; text-align:center; opacity:0; transition:.35s; pointer-events:none; }
+  .aviso { z-index:9; position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translate(-50%,120px); width:max-content; max-width:calc(100% - 40px); padding:13px 20px; border-radius:16px; background:#2C2426; color:#fff; font-size:15px; text-align:center; opacity:0; transition:.35s; pointer-events:none; }
   .aviso.ve { transform:translate(-50%,0); opacity:1; }
   @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 </style>
@@ -243,6 +249,7 @@ const guardados = ls.get('sel'), delLink = (link.get('s') || '').split(',').filt
 if (delLink.length) ls.set('sel', { ids: delLink, t: Date.now() });
 e.sel = delLink.length ? delLink : guardados && Date.now() - guardados.t < 7200000 ? guardados.ids : [];
 e.deMora = e.sel.length > 0;
+e.dis = null; e.foto = '';                                     // nivel de diseño ('' = básico incluido, null = sin responder) y foto de referencia
 let fotos = ls.get('fotos') || {};
 function cargarCfg() {
   api('fotos').then(r => { fotos = r.fotos; ls.set('fotos', fotos); }).catch(() => {});
@@ -254,10 +261,22 @@ function cargarCfg() {
 let quien = Promise.resolve(), quienIg = '';
 /** Varios servicios como si fueran uno: se suman tiempo y precio */
 function componer(ids) {
-  const l = ids.map(id => cfg.servicios.find(s => s.id === id)).filter(Boolean);
+  const l = ids.map(id => cfg.servicios.find(s => s.id === id)).filter(Boolean), base = l.filter(s => !s.nivel), niv = l.find(s => s.nivel);
   if (l.length < 2) return l[0] || null;
   const suma = k => Math.round(l.reduce((t, s) => t + s[k], 0) * 100) / 100;
-  return { id: l.map(s => s.id).join(','), nombre: l.map(s => s.nombre).join(' + '), varios: l.length, duracion: suma('duracion'), precio: l.every(s => s.precio) ? suma('precio') : 0, solo_nuevas: l.some(s => s.solo_nuevas), adelanto: Math.max(...l.map(s => s.adelanto)) };
+  return { id: l.map(s => s.id).join(','), nombre: l.map(s => s.nombre).join(' + '), varios: base.length > 1 ? base.length : 0, corto: base.length > 1 ? base.length + ' servicios' : (base[0] || l[0]).nombre, porConfirmar: !!niv && !niv.precio, duracion: suma('duracion'), precio: l.every(s => s.precio || s.nivel) ? suma('precio') : 0, solo_nuevas: l.some(s => s.solo_nuevas), adelanto: Math.max(...(base.length ? base : l).map(s => s.adelanto)) };
+}
+const niveles = () => cfg.servicios.filter(s => s.nivel);
+const pideDiseno = () => niveles().length > 0 && e.sel.some(id => (cfg.servicios.find(s => s.id === id) || {}).lleva_diseno);
+/** El nivel de diseño puede venir mezclado con los servicios (enlace de Mora o reserva retomada) */
+function separarDiseno() {
+  const n = e.sel.filter(id => niveles().some(s => s.id === id));
+  if (n.length) { e.dis = n[0]; e.sel = e.sel.filter(id => !n.includes(id)); }
+}
+function fijarServicio() {
+  const c = componer(e.sel.concat(pideDiseno() && e.dis ? [e.dis] : []));
+  if (!e.servicio || !c || e.servicio.id !== c.id) { e.fecha = ''; e.hora = null; }
+  e.servicio = c;
 }
 function reconocer() {
   const ig = limpiarIg(e.ig);
@@ -283,10 +302,10 @@ const mansSede = () => cfg.manicuristas.filter(m => m.sedes.includes(e.sede));
 const nombreSede = id => (cfg.sedes.find(s => s.id === id) || {}).nombre || id;
 
 // ============ NAVEGACIÓN ============
-const ORDEN = ['sede', 'instagram', 'servicio', 'manicurista', 'fecha', 'hora', 'datos', 'pago', 'fin'];
+const ORDEN = ['sede', 'instagram', 'servicio', 'diseno', 'manicurista', 'fecha', 'hora', 'datos', 'pago', 'fin'];
 const PANTALLAS = {};
 function pasos() {
-  return ORDEN.filter(p => !(p === 'instagram' && e.paso !== 'instagram' && (e.sinIg || igOk(e.ig))) && !(p === 'manicurista' && e.sede && cfg.manicuristas.length && mansSede().length < 2) && !(p === 'pago' && e.servicio && !e.servicio.adelanto && !(e.reserva && e.reserva.adelanto)));
+  return ORDEN.filter(p => !(p === 'instagram' && e.paso !== 'instagram' && (e.sinIg || igOk(e.ig))) && !(p === 'diseno' && !pideDiseno()) && !(p === 'manicurista' && e.sede && cfg.manicuristas.length && mansSede().length < 2) && !(p === 'pago' && e.servicio && !e.servicio.adelanto && !(e.reserva && e.reserva.adelanto)));
 }
 function ir(paso, vuelve) {
   clearInterval(reloj); clearInterval(sondeo);
@@ -322,7 +341,8 @@ function pintarResumen() {
   r.replaceChildren();
   if (e.paso === 'sede' || e.paso === 'pago' || e.paso === 'fin') return;
   if (e.sede) c.push([nombreSede(e.sede), 'sede']);
-  if (e.servicio && i('servicio')) c.push([e.servicio.varios ? e.servicio.varios + ' servicios' : e.servicio.nombre, 'servicio']);
+  if (e.servicio && i('servicio')) c.push([e.servicio.corto || e.servicio.nombre, 'servicio']);
+  if (e.servicio && i('diseno') && pideDiseno()) c.push([e.dis ? (niveles().find(s => s.id === e.dis) || {}).nombre : 'Diseño básico', 'diseno']);
   if (e.man && i('manicurista')) c.push([e.man.nombre, 'manicurista']);
   if (e.fecha && i('fecha')) c.push([diaCorto(e.fecha), 'fecha']);
   if (e.hora != null && i('hora')) c.push([hora(e.hora), 'hora']);
@@ -415,8 +435,9 @@ const ICONOS = {
 const icono = n => el('span', { class: 'ico', 'aria-hidden': 'true' }, svg('<svg viewBox="0 0 48 48">' + ICONOS[n] + '</svg>'));
 
 PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 'Cargando servicios', () => {
-  const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva), otros = cfg.servicios.filter(s => !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length));
+  const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva), otros = cfg.servicios.filter(s => !s.nivel && !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length));
   const todos = [...packs, ...otros], palomita = () => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>')); m.style.flex = 'none'; return m; };
+  separarDiseno();
   e.sel = e.sel.filter(id => todos.some(s => s.id === id));
   if (!e.sel.length) e.deMora = false;
   const filas = [], cuentas = [];
@@ -432,10 +453,8 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.descripcion && el('small', {}, s.descripcion), el('small', {}, dura(s.duracion) + (s.precio ? ' · ' + soles(s.precio) : ''))), palomita());
   const pedido = el('div', { class: 'pedido' }), n1 = el('b'), n2 = el('small');
   const barra = el('div', { class: 'cuenta-sel', role: 'status' }, el('div', {}, n1, n2), el('button', { class: 'btn', on: () => {
-    const c = componer(e.sel);
-    if (!c) return;
-    if (!e.servicio || e.servicio.id !== c.id) { e.fecha = ''; e.hora = null; }
-    e.servicio = c; pedirDispo(true); sigue();
+    if (!componer(e.sel)) return;
+    fijarServicio(); if (!pideDiseno()) pedirDispo(true); sigue();
   } }, 'Continuar'));
   const refrescarSel = () => {
     const c = componer(e.sel);
@@ -468,6 +487,46 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op)] : null, e.deMora || packs.length ? el('h2', {}, e.deMora ? 'Agregar algo más' : 'Todos los servicios') : null, grupos, barra];
 });
 
+// Uñas dibujadas según el nivel: 0 básico … 4 muy elaborado
+function dibujoNivel(n) {
+  const u = (x, y, h, r) => `<path d="M${x - 6} ${y + h}V${y + 7}a6 7 0 0 1 12 0v${h - 7}a6 3 0 0 1-12 0Z" fill="#E9A9B4" stroke="currentColor" stroke-width="1.6"/>` + r;
+  const p = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="currentColor" stroke-width="1"/>`, flor = (x, y) => [[0, -2.6], [2.5, -.8], [1.5, 2.1], [-1.5, 2.1], [-2.5, -.8]].map(([a, b]) => `<circle cx="${x + a}" cy="${y + b}" r="1.7" fill="#fff" stroke="currentColor" stroke-width=".7"/>`).join('') + `<circle cx="${x}" cy="${y}" r="1.1" fill="currentColor"/>`;
+  const raya = (x, y) => `<path d="m${x - 5} ${y + 3} 10-6M${x - 5} ${y + 7}l10-6" stroke="#fff" stroke-width="1.6"/>`, gema = (x, y) => `<path d="m${x} ${y - 3.4} 3.2 3.4-3.2 3.4-3.2-3.4Z" fill="#fff" stroke="currentColor" stroke-width="1"/>`;
+  const a = ['', '', '', flor(9, 24), flor(9, 21) + gema(9, 31)][n], b = ['', flor(24, 18), flor(24, 18), flor(24, 16) + raya(24, 27), gema(24, 13) + flor(24, 21) + p(24, 29, 1.6)][n], c = ['', '', raya(39, 24), raya(39, 22) + p(39, 32, 1.5), raya(39, 20) + gema(39, 31)][n];
+  return svg(`<svg viewBox="0 0 48 48">${u(9, 14, 24, a)}${u(24, 7, 30, b)}${u(39, 14, 24, c)}</svg>`);
+}
+const duda = () => svg('<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="14" width="34" height="25" rx="5" fill="#E9A9B4"/><path d="m17 14 3-5h8l3 5" fill="#E9A9B4"/><circle cx="24" cy="26" r="7" fill="#fff"/></svg>');
+PANTALLAS.diseno = () => {
+  const l = niveles(), conPrecio = l.filter(s => s.precio), filas = [], n1 = el('b'), n2 = el('small');
+  if (e.dis === null && e.foto) e.foto = '';
+  const seguir = el('button', { class: 'btn', on: () => {
+    const s = l.find(x => x.id === e.dis);
+    if (s && !s.precio && !e.foto) { aviso('Sube la foto de tu diseño para calcular el tiempo.'); caja.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    fijarServicio(); pedirDispo(true); sigue();
+  } }, 'Continuar'), barra = el('div', { class: 'cuenta-sel', role: 'status' }, el('div', {}, n1, n2), seguir);
+  const caja = el('div', { style: 'scroll-margin:90px' });
+  const pintar = () => {
+    filas.forEach(([id, b]) => b.setAttribute('aria-checked', String(e.dis === id)));
+    barra.hidden = e.dis === null; caja.hidden = !e.dis;
+    if (e.dis === null) return;
+    const c = componer(e.sel.concat(e.dis || [])), s = l.find(x => x.id === e.dis);
+    n1.textContent = dura(c.duracion) + (c.precio ? ' · ' + soles(c.precio) : ''); n2.textContent = s && !s.precio ? 'Diseño por confirmar' : 'Con tu diseño';
+    const obliga = s && !s.precio, archivo = el('input', { type: 'file', accept: 'image/*', onchange: async () => {
+      const f = archivo.files[0]; if (!f) return;
+      try { e.foto = await comprimir(f, 1200, .8); } catch (x) { e.foto = ''; aviso('No pudimos abrir esa imagen. Prueba con otra.'); }
+      pintar();
+    } });
+    caja.replaceChildren(el('h2', {}, 'Foto de tu diseño' + (obliga ? '' : ' (opcional)')), e.foto
+      ? el('label', { class: 'subir lista' }, archivo, el('img', { src: e.foto, alt: 'Tu diseño' }), el('span', {}, el('b', {}, 'Foto lista'), el('small', {}, 'Toca para cambiarla')))
+      : el('label', { class: 'subir', style: 'min-height:84px;margin-bottom:20px' }, archivo, 'Subir foto', el('small', {}, 'Así tu manicurista llega preparada')));
+  };
+  const op = (id, dib, tit, sub, extra) => { const b = el('button', { class: 'op nivel', role: 'radio', on: () => { const antes = e.dis; e.dis = id; pintar(); if (id && antes !== id) setTimeout(() => caja.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60); } }, el('span', { class: 'ico', 'aria-hidden': 'true' }, dib), el('div', { class: 'cuerpo' }, el('b', {}, tit), sub && el('small', {}, sub), el('em', { class: 'num' }, extra))); filas.push([id, b]); return b; };
+  const lista = el('div', { role: 'radiogroup', 'aria-label': 'Nivel de diseño' }, op('', dibujoNivel(0), 'Básico', 'Un color, francesa, ojo de gato, perlado o aurora', 'Incluido'),
+    l.map(s => op(s.id, s.precio ? dibujoNivel(conPrecio.length < 2 ? 3 : 1 + Math.round(conPrecio.indexOf(s) * 3 / (conPrecio.length - 1))) : duda(), s.precio ? may(s.nombre.replace(/^diseño\s+/i, '')) : 'No estoy segura', s.descripcion, s.precio ? '+' + dura(s.duracion) + ' · +' + soles(s.precio) : 'Precio por confirmar')));
+  pintar();
+  return [el('h1', {}, '¿Qué diseño quieres?'), el('p', { class: 'bajada' }, 'Así te guardamos el tiempo que necesitas. El precio final lo confirma tu manicurista.'), lista, caja, barra];
+};
+
 PANTALLAS.manicurista = () => {
   pedirDispo();
   const op = (m, sub) => el('button', { class: 'op', on: ev => { if ((e.man && e.man.id) !== (m && m.id)) { e.fecha = ''; e.hora = null; } e.man = m; elegir(ev.currentTarget, sigue); } },
@@ -479,7 +538,7 @@ const libres = d => d[e.man ? e.man.id : ''] || {};
 PANTALLAS.fecha = () => conDatos(() => pedirDispo(), 'Buscando días libres', d => {
   const l = libres(d), hoy = lima(Date.now()).fecha, con = Object.keys(l).filter(f => l[f].length).sort();
   if (!con.length) return [el('h1', {}, 'Sin espacio por ahora'), el('p', { class: 'bajada' }, e.man ? e.man.nombre + ' no tiene horarios libres en estos días.' : 'No quedan horarios libres en ' + nombreSede(e.sede) + ' en estos días.'),
-    el('div', { class: 'pie' }, e.man && el('button', { class: 'btn', on: () => { e.man = null; ir('fecha'); } }, 'Ver con cualquiera'), e.servicio.varios && el('button', { class: 'btn dos', on: () => ir('servicio', true) }, 'Quitar algún servicio (dura ' + dura(e.servicio.duracion) + ')'), el('button', { class: 'btn dos', on: () => ir('sede', true) }, 'Cambiar de sede'))];
+    el('div', { class: 'pie' }, e.man && el('button', { class: 'btn', on: () => { e.man = null; ir('fecha'); } }, 'Ver con cualquiera'), (e.servicio.varios || e.dis) && el('button', { class: 'btn dos', on: () => ir('servicio', true) }, 'Cambiar servicios (dura ' + dura(e.servicio.duracion) + ')'), el('button', { class: 'btn dos', on: () => ir('sede', true) }, 'Cambiar de sede'))];
   const g = el('div', { class: 'dias' }, ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map(x => el('span', { 'aria-hidden': 'true' }, x)));
   for (let i = 0; i < (deFecha(hoy).getUTCDay() + 6) % 7; i++) g.append(el('i'));
   for (let i = 0; i <= cfg.dias_max; i++) {
@@ -516,7 +575,7 @@ async function reservar(b) {
   $('err').textContent = '';
   ocupado(b, 'Reservando');
   try {
-    const r = await api('reservar', { sede: e.sede, servicio: e.servicio.id, manicurista: e.man ? e.man.id : '', fecha: e.fecha, hora: e.hora, nombre: e.nombre, telefono: e.telefono, ig: e.ig, primera: e.nueva, idem: e.idem }, true, 45000);
+    const r = await api('reservar', { sede: e.sede, servicio: e.servicio.id, manicurista: e.man ? e.man.id : '', fecha: e.fecha, hora: e.hora, nombre: e.nombre, telefono: e.telefono, ig: e.ig, primera: e.nueva, idem: e.idem, foto: pideDiseno() && e.dis ? e.foto : '' }, true, 60000);
     guardar(r.reserva); ls.set('sel', null);
     ir(e.reserva.estado === 'RETENIDA' ? 'pago' : 'fin');
   } catch (err) {
@@ -538,12 +597,12 @@ function soltar() {
 
 // ============ PAGO ============
 PANTALLAS.pago = () => {
-  const r = e.reserva, p = cfg.pago || {};
+  const r = e.reserva, p = cfg.pago || {}, porConfirmar = String(r.servicios || '').split(',').some(id => { const s = cfg.servicios.find(x => x.id === id); return s && s.nivel && !s.precio; });
   let imagen = null;
   const tiempo = el('strong', { class: 'num' }), tit = el('b'), sub = el('small'), linea = el('i'), relojito = el('div', { class: 'reloj', role: 'timer' }, el('div', {}, tit, sub), tiempo, linea), otra = el('button', { class: 'btn dos', type: 'button', hidden: true, style: 'margin-bottom:18px', on: () => { soltar(); ir('hora', true); } }, 'Aún no pago, cambiar hora'), total = Math.max(60, (p.minutos || 10) * 60);
-  const subir = el('label', { class: 'subir' }), b = el('button', { class: 'btn', disabled: true }, 'Enviar captura');
+  const subir = el('label', { class: 'subir' }), b = el('button', { class: 'btn', disabled: true }, 'Sube tu captura para agendar');
   const archivo = el('input', { type: 'file', accept: 'image/*' });
-  const vacio = () => subir.replaceChildren(archivo, 'Subir captura del pago', el('small', {}, 'Que se vean monto, fecha y nº de operación'));
+  const vacio = () => { subir.classList.remove('lista'); b.textContent = 'Sube tu captura para agendar'; subir.replaceChildren(archivo, 'Subir captura del pago', el('small', {}, 'Que se vean monto, fecha y nº de operación')); };
   vacio();
   const tic = () => {
     const s = Math.round((r.expira - (Date.now() - r.desfase)) / 1000);
@@ -560,7 +619,7 @@ PANTALLAS.pago = () => {
     const f = archivo.files[0];
     if (!f) return;
     $('err').textContent = '';
-    try { imagen = await comprimir(f); subir.replaceChildren(archivo, el('img', { src: imagen, alt: 'Tu captura' }), el('small', {}, 'Toca para cambiarla')); b.disabled = false; }
+    try { imagen = await comprimir(f); subir.classList.add('lista'); subir.replaceChildren(archivo, el('img', { src: imagen, alt: 'Tu captura' }), el('span', {}, el('b', {}, 'Captura lista'), el('small', {}, 'Toca para cambiarla'))); b.disabled = false; b.textContent = 'Agendar mi cita'; }
     catch (x) { imagen = null; b.disabled = true; vacio(); $('err').textContent = 'No pudimos abrir esa imagen. Prueba con otra captura.'; }
   };
   b.onclick = async () => {
@@ -582,23 +641,22 @@ PANTALLAS.pago = () => {
     relojito, otra,
     el('div', { class: 'monto' }, el('h1', { style: 'font-size:17px;letter-spacing:0;font-weight:600' }, 'Adelanto para confirmar'), el('b', { class: 'num' }, soles(r.adelanto))),
     cuentas.map(cuenta),
-    r.precio > r.adelanto && el('label', { style: 'display:flex;align-items:center;gap:12px;min-height:44px' }, el('input', { type: 'checkbox', id: 'total', style: 'width:24px;height:24px;margin:0;flex:none;accent-color:#B4586B' }), 'Pagué el total: ' + soles(r.precio)),
-    subir, el('p', { class: 'error', id: 'err', role: 'alert', style: 'margin-top:10px' }),
-    el('div', { class: 'pie' }, b)
+    r.precio > r.adelanto && !porConfirmar && el('label', { style: 'display:flex;align-items:center;gap:12px;min-height:44px' }, el('input', { type: 'checkbox', id: 'total', style: 'width:24px;height:24px;margin:0;flex:none;accent-color:#B4586B' }), 'Pagué el total: ' + soles(r.precio)),
+    subir, el('div', { class: 'fijo' }, el('p', { class: 'error', id: 'err', role: 'alert' }), b)
   ];
 };
 function copiar(t, b) {
   const ok = () => { b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1800); };
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, () => aviso(t)); else aviso(t);
 }
-function comprimir(f) {
+function comprimir(f, lado = 1600, calidad = .85) {
   return new Promise((ok, mal) => {
     const u = URL.createObjectURL(f), i = new Image();
     i.onload = () => {
-      const k = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
+      const k = Math.min(1, lado / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .85));
+      URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', calidad));
     };
     i.onerror = () => { URL.revokeObjectURL(u); mal(new Error('imagen')); };
     i.src = u;
@@ -681,7 +739,7 @@ function refrescar() {
 }
 function nueva() {
   e.reserva = null;
-  Object.assign(e, { sel: [], deMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '' });
+  Object.assign(e, { sel: [], dis: null, foto: '', deMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '' });
   ir('sede', true);
 }
 
@@ -704,12 +762,12 @@ function nueva() {
       e.reserva = g; guardar(j.reserva);
       const s = e.reserva.estado;
       e.sede = e.reserva.sede; e.sel = String(e.reserva.servicios || '').split(',').filter(Boolean); e.servicio = componer(e.sel) || cfg.servicios.find(x => x.nombre === e.reserva.servicio) || null;
-      const t = lima(e.reserva.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(x => x.nombre === e.reserva.manicurista) || null; e.nueva = !!(e.servicio && e.servicio.solo_nuevas);
+      const t = lima(e.reserva.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(x => x.nombre === e.reserva.manicurista) || null; e.nueva = !!(e.servicio && e.servicio.solo_nuevas); separarDiseno(); if (e.dis === null) e.dis = '';
       if (s === 'RETENIDA' || (s === 'EXPIRADA' && e.reserva.adelanto)) return ir('pago');
       return ir('fin');
     } catch (x) {
       // Volvió de Yape con mal internet: su reserva NO se pierde, sigue en la pantalla de pago
-      if (x.codigo === 'RED' && (cfg.pago || {}).cuentas) { e.reserva = g; e.sede = g.sede; e.sel = String(g.servicios || '').split(',').filter(Boolean); e.servicio = componer(e.sel); const t = lima(g.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(m => m.nombre === g.manicurista) || null; aviso('Tu internet está lento. Puedes subir tu captura igual.'); return ir('pago'); }
+      if (x.codigo === 'RED' && (cfg.pago || {}).cuentas) { e.reserva = g; e.sede = g.sede; e.sel = String(g.servicios || '').split(',').filter(Boolean); e.servicio = componer(e.sel); separarDiseno(); if (e.dis === null) e.dis = ''; const t = lima(g.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(m => m.nombre === g.manicurista) || null; aviso('Tu internet está lento. Puedes subir tu captura igual.'); return ir('pago'); }
       ls.set('reserva', null); e.reserva = null; e.sede = ''; e.servicio = null;
     }
   }
