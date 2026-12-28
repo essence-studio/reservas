@@ -386,9 +386,9 @@ PANTALLAS.sede = () => {
     marcada && el('div', { class: 'fijo' }, el('button', { class: 'btn', on: () => irSede(marcada) }, 'Continuar en ' + nombreSede(marcada)))
   ];
 };
-function irSede(id) {
+function irSede(id, quedarse) {
   if (e.sede !== id) { e.man = null; e.fecha = ''; e.hora = null; }
-  e.sede = id; e.sedeMora = id; e.sinIg = false; ls.set('sede', { id, t: Date.now() }); sigue();
+  e.sede = id; e.sedeMora = id; e.sinIg = false; ls.set('sede', { id, t: Date.now() }); if (quedarse) ir('servicio'); else sigue();
 }
 function saludo() {
   if (!igOk(e.ig)) return null;
@@ -454,11 +454,18 @@ const ICONOS = {
 const icono = n => el('span', { class: 'ico', 'aria-hidden': 'true' }, svg('<svg viewBox="0 0 48 48">' + ICONOS[n] + '</svg>'));
 
 PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 'Cargando servicios', () => {
-  const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva), otros = cfg.servicios.filter(s => !s.nivel && !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length));
+  const aqui = s => !(s.sedes || []).length || s.sedes.includes(e.sede);
+  const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva && aqui(s)), otros = cfg.servicios.filter(s => !s.nivel && aqui(s) && !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length));
   const todos = [...packs, ...otros], palomita = () => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>')); m.style.flex = 'none'; return m; };
   separarDiseno();
+  // Lo que pidió y no se hace en esta sede: se le avisa y, si cambia de sede, vuelve a salir marcado
+  const quiere = [...new Set(e.sel.concat(e.fuera || []))].map(id => cfg.servicios.find(s => s.id === id)).filter(Boolean);
+  e.sel = quiere.filter(aqui).map(s => s.id); e.fuera = quiere.filter(s => !aqui(s)).map(s => s.id);
+  const otraSede = quiere.filter(s => !aqui(s) && (!s.solo_nuevas || e.nueva)), destino = (cfg.sedes.find(x => x.id !== e.sede && otraSede.every(s => s.sedes.includes(x.id))) || {}).id;
+  const nota = otraSede.length ? el('div', { class: 'guia', style: 'margin-bottom:18px', role: 'status' }, el('b', {}, otraSede.map(s => s.nombre).join(' y ') + (otraSede.length > 1 ? ' no se hacen en ' : ' no se hace en ') + nombreSede(e.sede)),
+    destino ? 'Lo hacemos en ' + nombreSede(destino) + '.' : 'Elige otra sede.', destino && el('button', { class: 'btn', on: () => { e.deMora = e.deMora || !!e.eraMora; irSede(destino, true); } }, 'Cambiar a ' + nombreSede(destino))) : null;
   e.sel = e.sel.filter(id => todos.some(s => s.id === id));
-  if (!e.sel.length) e.deMora = false;
+  if (!e.sel.length) { e.eraMora = e.eraMora || e.deMora; e.deMora = false; }
   const filas = [], cuentas = [];
   const alternar = s => () => {
     if (e.sel.includes(s.id)) e.sel = e.sel.filter(x => x !== s.id);
@@ -504,7 +511,7 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     return g;
   });
   refrescarSel();
-  return [e.deMora ? [el('h1', {}, 'Confirma tus servicios'), el('p', { class: 'bajada' }, 'Esto es lo que nos pediste por Instagram. Quita o agrega lo que quieras.'), pedido] : [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Puedes elegir más de un servicio.')],
+  return [nota, e.deMora ? [el('h1', {}, 'Confirma tus servicios'), el('p', { class: 'bajada' }, 'Esto es lo que nos pediste por Instagram. Quita o agrega lo que quieras.'), pedido] : [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Puedes elegir más de un servicio.')],
     packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op)] : null, e.deMora || packs.length ? el('h2', {}, e.deMora ? 'Agregar algo más' : 'Todos los servicios') : null, grupos, barra];
 });
 
@@ -577,6 +584,7 @@ async function reservar(b) {
     ir(e.reserva.estado === 'RETENIDA' ? 'pago' : 'fin');
   } catch (err) {
     if (err.codigo === 'OCUPADO') { aviso(err.message); e.hora = null; pedirDispo(true); return ir('hora', true); }
+    if (err.codigo === 'SEDE_SERVICIO') { aviso(err.message); await cargarCfg().catch(() => {}); return ir('servicio', true); }
     if (err.codigo === 'DISENO') { aviso(err.message); quienIg = ''; e.dm = null; e.dis = null; return ir('diseno', true); }
     if (err.codigo === 'NO_NUEVA') { aviso(err.message); e.nueva = false; e.servicio = null; e.deMora = false; return ir('servicio', true); }
     libre(b); $('err').textContent = err.message;
@@ -737,7 +745,7 @@ function refrescar() {
 }
 function nueva() {
   e.reserva = null;
-  Object.assign(e, { sel: [], dis: null, deMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '' });
+  Object.assign(e, { sel: [], fuera: [], dis: null, deMora: false, eraMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '' });
   ir('sede', true);
 }
 
