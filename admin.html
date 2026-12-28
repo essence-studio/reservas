@@ -236,17 +236,39 @@ function fMan(m) {
 
 // ============ SERVICIOS ============
 const esNivel = s => /^dise[nñ]/i.test(s.categoria || '');
-VISTAS.servicios = () => [el('h1', {}, 'Servicios'), el('p', { class: 'sub' }, 'Solo los visibles aparecen en la web.'),
+/** '' = se hace en ambas sedes; si no, la única sede donde se hace */
+const soloSede = s => { const l = Object.keys(SEDES).filter(x => (s.sedes || '').includes(x)); return l.length === 1 ? l[0] : ''; };
+let verSedes = false;
+/** Todos los servicios con un botón por sede: se marcan y se guardan juntos */
+function vistaSedes() {
+  const cambios = {}, serv = D.servicios.filter(s => !esNivel(s)).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)), ks = Object.keys(SEDES);
+  const b = el('button', { class: 'btn', style: 'width:100%', disabled: true, on: async () => { if (await con(b, () => adm('sedes', { cambios }).then(recargar), 'Sedes guardadas') === true) { verSedes = false; pintar(); } } }, 'Sin cambios');
+  const cats = [...new Set(serv.map(s => s.categoria || 'Otros'))], pintores = [];
+  const estado = {}; serv.forEach(s => { const u = soloSede(s); estado[s.id] = u ? [u] : ks.slice(); });
+  const anotar = s => { const v = estado[s.id].length === ks.length ? '' : estado[s.id][0], antes = soloSede(s); if (v === antes) delete cambios[s.id]; else cambios[s.id] = v; const n = Object.keys(cambios).length; b.disabled = !n; b.textContent = n ? 'Guardar ' + n + (n === 1 ? ' cambio' : ' cambios') : 'Sin cambios'; };
+  const tocar = (s, k) => { const l = estado[s.id]; if (l.includes(k) && l.length === 1) { aviso('Tiene que quedar al menos una sede. Para quitarlo de la web, ocúltalo.'); return; } estado[s.id] = l.includes(k) ? l.filter(x => x !== k) : ks.filter(x => x === k || l.includes(x)); anotar(s); };
+  const boton = (k, on, leer) => { const x = el('button', { class: 'chip', type: 'button', style: 'min-height:44px;padding:6px 11px', on: () => { on(); pintores.forEach(p => p()); } }, SEDES[k]); pintores.push(() => { const si = leer(); x.className = 'chip ' + (si ? 'ok' : ''); x.style.opacity = si ? '1' : '.55'; x.setAttribute('aria-pressed', String(si)); }); return x; };
+  const r = [el('button', { class: 'x', on: () => { verSedes = false; pintar(); } }, '‹ Servicios'), el('h1', {}, 'Dónde se hace cada servicio'), el('p', { class: 'sub' }, 'Verde = se hace en esa sede. Toca para quitar o poner.'),
+    cats.map(c => { const l = serv.filter(s => (s.categoria || 'Otros') === c); return [
+      el('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:22px 0 8px' }, el('h2', { style: 'flex:1 1 110px;margin:0' }, c), el('small', { class: 'sub', style: 'margin:0' }, 'Todos:'), ks.map(k => boton(k, () => { const poner = !l.every(s => estado[s.id].includes(k)); l.forEach(s => { if (estado[s.id].includes(k) !== poner && (poner || estado[s.id].length > 1)) tocar(s, k); }); }, () => l.every(s => estado[s.id].includes(k))))),
+      lista(l.map(s => el('div', { class: 'fila', style: 'cursor:default' }, el('div', {}, el('b', {}, s.nombre), el('small', {}, (s.precio ? 'S/ ' + s.precio : 'sin precio') + (si(s.visible) ? '' : ' · oculto'))), ks.map(k => boton(k, () => tocar(s, k), () => estado[s.id].includes(k))))), '')]; }),
+    el('div', { style: 'position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#0000,var(--fondo,#F3F1F2) 30%)' }, b)];
+  pintores.forEach(p => p());
+  return r;
+}
+VISTAS.servicios = () => verSedes ? vistaSedes() : [el('h1', {}, 'Servicios'), el('p', { class: 'sub' }, 'Solo los visibles aparecen en la web.'),
+  el('button', { class: 'btn dos', style: 'width:100%;margin-bottom:18px', on: () => { verSedes = true; pintar(); } }, 'Elegir en qué sede se hace cada uno'),
   D.servicios.some(esNivel)
     ? [el('h2', {}, 'Niveles de diseño'), el('p', { class: 'sub' }, 'Suman tiempo y precio a los servicios de uñas.'), lista(D.servicios.filter(esNivel).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)).map(s => el('button', { class: 'fila', on: () => fServ(s) }, el('div', {}, el('b', {}, s.nombre), el('small', {}, '+' + s.duracion + ' min · ' + (s.precio ? '+S/ ' + s.precio : 'precio por confirmar'))), el('span', { class: 'chip ' + (si(s.visible) ? 'ok' : '') }, si(s.visible) ? 'Visible' : 'Oculto'))), ''), el('h2', {}, 'Todos los servicios')]
     : null,
-  lista(D.servicios.filter(s => !esNivel(s)).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)).map(s => el('button', { class: 'fila', on: () => fServ(s) }, el('div', {}, el('b', {}, s.nombre), el('small', {}, s.duracion + ' min · ' + (s.precio ? 'S/ ' + s.precio : 'sin precio') + (s.categoria ? ' · ' + s.categoria : ''))), si(s.solo_nuevas) && el('span', { class: 'chip r' }, 'Nuevas'), el('span', { class: 'chip ' + (si(s.visible) ? 'ok' : '') }, si(s.visible) ? 'Visible' : 'Oculto'))), 'Agrega tu primer servicio.'),
+  lista(D.servicios.filter(s => !esNivel(s)).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)).map(s => el('button', { class: 'fila', on: () => fServ(s) }, el('div', {}, el('b', {}, s.nombre), el('small', {}, s.duracion + ' min · ' + (s.precio ? 'S/ ' + s.precio : 'sin precio') + (s.categoria ? ' · ' + s.categoria : ''))), si(s.solo_nuevas) && el('span', { class: 'chip r' }, 'Nuevas'), soloSede(s) && el('span', { class: 'chip r' }, 'Solo ' + SEDES[soloSede(s)]), el('span', { class: 'chip ' + (si(s.visible) ? 'ok' : '') }, si(s.visible) ? 'Visible' : 'Oculto'))), 'Agrega tu primer servicio.'),
   el('button', { class: 'btn', on: () => fServ({ visible: 'SI', duracion: 60 }) }, 'Agregar servicio')];
+
 function fServ(s) {
   hoja(s.id ? s.nombre : 'Nuevo servicio', [campo('Nombre', { name: 'nombre', value: s.nombre || '' }), campo('Descripción o qué incluye', { name: 'descripcion', value: s.descripcion || '' }),
     el('div', { class: 'dos-col' }, campo('Duración (min)', { name: 'duracion', type: 'number', min: 5, step: 5, inputMode: 'numeric', value: s.duracion || '' }), campo('Precio (S/)', { name: 'precio', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.precio || '' }), campo('Categoría', { name: 'categoria', value: s.categoria || '' }), campo('Orden en la lista', { name: 'orden', type: 'number', inputMode: 'numeric', value: s.orden || '' })),
-    campo('Adelanto (S/). Vacío = el monto general', { name: 'adelanto', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.adelanto || '' }), interruptor('Solo clientas nuevas', 'Packs de primera visita', 'solo_nuevas', si(s.solo_nuevas)), !esNivel(s) && selec('Preguntar por el diseño', 'lleva_diseno', [['', 'Automático (servicios de uñas)'], ['SI', 'Sí'], ['NO', 'No']], s.lleva_diseno || ''), interruptor('Visible en la web', '', 'visible', si(s.visible))],
-    f => { const o = { id: s.id }; ['nombre', 'descripcion', 'duracion', 'precio', 'categoria', 'orden', 'adelanto', 'solo_nuevas', 'visible'].forEach(k => { o[k] = v(f, k); }); if (f.elements.lleva_diseno) o.lleva_diseno = v(f, 'lleva_diseno'); return item('Servicios', o); }, quitar('Servicios', s.id));
+    campo('Adelanto (S/). Vacío = el monto general', { name: 'adelanto', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: s.adelanto || '' }), interruptor('Solo clientas nuevas', 'Packs de primera visita', 'solo_nuevas', si(s.solo_nuevas)), !esNivel(s) && selec('Preguntar por el diseño', 'lleva_diseno', [['', 'Automático (servicios de uñas)'], ['SI', 'Sí'], ['NO', 'No']], s.lleva_diseno || ''), !esNivel(s) && selec('Dónde se hace', 'sedes', [['', 'En ambas sedes'], ...Object.entries(SEDES).map(([k, t]) => [k, 'Solo en ' + t])], soloSede(s)), interruptor('Visible en la web', '', 'visible', si(s.visible))],
+    f => { const o = { id: s.id }; if (f.elements.sedes) o.sedes = v(f, 'sedes'); ['nombre', 'descripcion', 'duracion', 'precio', 'categoria', 'orden', 'adelanto', 'solo_nuevas', 'visible'].forEach(k => { o[k] = v(f, k); }); if (f.elements.lleva_diseno) o.lleva_diseno = v(f, 'lleva_diseno'); return item('Servicios', o); }, quitar('Servicios', s.id));
 }
 
 // ============ HORARIOS ============
@@ -279,12 +301,12 @@ function fBloq(b) {
 
 // ============ ADELANTO ============
 VISTAS.adelanto = () => {
-  const c = D.config, ks = ['adelanto_activo', 'adelanto_modo', 'adelanto_monto', 'pago_titular', 'yape_numero', 'pago2_titular', 'pago2_numero', 'auto_confirmar', 'retener_min', 'captura_min', 'bloquear_pendientes', 'push_pendientes'];
-  return [el('h1', {}, 'Adelanto'), !D.llaves.gemini && el('div', { class: 'motivo' }, 'Sin IA: la cita se confirma apenas suben la captura. Revísalas en Reservas.'), formulario([
+  const c = D.config, ks = ['adelanto_activo', 'adelanto_modo', 'adelanto_monto', 'pago_titular', 'yape_numero', 'pago2_titular', 'pago2_numero', 'leer_capturas', 'auto_confirmar', 'retener_min', 'captura_min', 'bloquear_pendientes', 'push_pendientes'];
+  return [el('h1', {}, 'Adelanto'), !D.llaves.gemini && !si(c.leer_capturas) && el('div', { class: 'motivo' }, 'Cualquier imagen confirma la cita. Revisa las capturas en Reservas.'), formulario([
     el('div', { class: 'carta' }, interruptor('Pedir adelanto', 'La cita se confirma al validar el pago', 'adelanto_activo', si(c.adelanto_activo)), selec('Monto', 'adelanto_modo', [['fijo', 'Fijo para todos los servicios'], ['servicio', 'Según cada servicio']], c.adelanto_modo), campo('Monto fijo o por defecto (S/)', { name: 'adelanto_monto', type: 'number', min: 0, step: 'any', inputMode: 'decimal', value: c.adelanto_monto })),
     el('div', { class: 'carta' }, el('b', { style: 'display:block;margin-bottom:12px' }, 'Cuenta principal'), campo('Número de Plin / Yape', { name: 'yape_numero', inputMode: 'tel', value: c.yape_numero || c.plin_numero }), campo('Titular (como sale al yapear)', { name: 'pago_titular', value: c.pago_titular })),
     el('div', { class: 'carta' }, el('b', { style: 'display:block' }, 'Segunda cuenta'), el('p', { class: 'sub', style: 'margin:2px 0 12px' }, 'Opcional. Si la llenas, la clienta podrá elegir a cuál pagar. Déjala vacía para mostrar una sola.'), campo('Número de Plin / Yape', { name: 'pago2_numero', inputMode: 'tel', value: c.pago2_numero || '' }), campo('Titular', { name: 'pago2_titular', value: c.pago2_titular || '' })),
-    el('div', { class: 'carta' }, interruptor('Confirmar automáticamente', 'Si se apaga, tú apruebas cada captura', 'auto_confirmar', si(c.auto_confirmar)), interruptor('Mostrar pendientes en el calendario', 'Con ⏳, para que nadie tome ese horario', 'bloquear_pendientes', si(c.bloquear_pendientes)), interruptor('Avisar al personal si hay algo por revisar', '', 'push_pendientes', si(c.push_pendientes)), el('div', { class: 'dos-col', style: 'margin-top:10px' }, campo('Guardar el horario (min)', { name: 'retener_min', type: 'number', min: 3, value: c.retener_min }), campo('Tolerancia de la captura (min)', { name: 'captura_min', type: 'number', min: 0, value: c.captura_min })))],
+    el('div', { class: 'carta' }, interruptor('Mora lee la captura', 'Solo te la manda a revisar si algo no cuadra: monto, cuenta, fecha o una captura repetida', 'leer_capturas', si(c.leer_capturas)), interruptor('Confirmar automáticamente', 'Si se apaga, tú apruebas cada captura', 'auto_confirmar', si(c.auto_confirmar)), interruptor('Mostrar pendientes en el calendario', 'Con ⏳, para que nadie tome ese horario', 'bloquear_pendientes', si(c.bloquear_pendientes)), interruptor('Avisar al personal si hay algo por revisar', '', 'push_pendientes', si(c.push_pendientes)), el('div', { class: 'dos-col', style: 'margin-top:10px' }, campo('Guardar el horario (min)', { name: 'retener_min', type: 'number', min: 3, value: c.retener_min }), campo('Tolerancia de la captura (min)', { name: 'captura_min', type: 'number', min: 0, value: c.captura_min })))],
     f => cfgForm(f, ks).then(recargar))];
 };
 
