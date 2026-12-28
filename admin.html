@@ -71,8 +71,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const SEDES = { miraflores: 'Miraflores', surco: 'Surco' }, SEM = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'], SEMT = { lun: 'Lun', mar: 'Mar', mie: 'Mié', jue: 'Jue', vie: 'Vie', sab: 'Sáb', dom: 'Dom' };
-const TABS = [['reservas', 'Reservas'], ['equipo', 'Manicuristas'], ['servicios', 'Servicios'], ['horarios', 'Horarios'], ['bloqueos', 'Bloqueos'], ['adelanto', 'Adelanto'], ['clientas', 'Clientas'], ['salon', 'Salón']];
-let D = null, tab = 'reservas', pendientes = 0, sesion = ''; try { sesion = localStorage.getItem('essence_admin') || ''; } catch (e) {}
+const TABS = [['reservas', 'Reservas'], ['disenos', 'Diseños'], ['equipo', 'Manicuristas'], ['servicios', 'Servicios'], ['horarios', 'Horarios'], ['bloqueos', 'Bloqueos'], ['adelanto', 'Adelanto'], ['clientas', 'Clientas'], ['salon', 'Salón']];
+let D = null, tab = location.hash === '#disenos' ? 'disenos' : 'reservas', pendientes = 0, sesion = ''; try { sesion = localStorage.getItem('essence_admin') || ''; } catch (e) {}
 const si = v => /^si$/i.test(v);
 
 function el(tag, props, ...h) {
@@ -109,7 +109,7 @@ async function recargar() { D = await adm('datos'); }
 // ============ ESTRUCTURA ============
 const VISTAS = {};
 function pintar() {
-  const nav = el('nav', {}, TABS.map(([k, t]) => el('button', { 'aria-current': String(k === tab), on: () => { tab = k; pintar(); } }, t, k === 'reservas' && pendientes ? el('i', {}, pendientes) : null)));
+  const nav = el('nav', {}, TABS.map(([k, t]) => el('button', { 'aria-current': String(k === tab), on: () => { tab = k; pintar(); } }, t, k === 'reservas' && pendientes ? el('i', {}, pendientes) : k === 'disenos' && D.disenos_pendientes ? el('i', {}, D.disenos_pendientes) : null)));
   $('app').replaceChildren(el('div', { class: 'marco' }, nav, el('div', { id: 'v' })));
   $('v').append(...[VISTAS[tab]()].flat(5).filter(Boolean));
   const a = nav.querySelector('[aria-current=true]'); nav.scrollLeft = a.offsetLeft - 60;
@@ -191,6 +191,59 @@ function pendiente(x, cargar) {
   return carta;
 }
 
+// ============ DISEÑOS ============
+const minutos = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+/** Miniatura de la foto: es lo que Mora usa como ejemplo */
+function miniatura(src) {
+  return new Promise(ok => { const i = new Image(); i.onload = () => { const k = Math.min(1, 420 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); let q = .8, x; do { x = c.toDataURL('image/jpeg', q); q -= .12; } while (x.length > 46000 && q > .15); ok(x.length > 46000 ? '' : x); }; i.onerror = () => ok(''); i.src = src; });
+}
+VISTAS.disenos = () => {
+  const caja = el('div', {}, el('div', { class: 'vacio' }, 'Cargando diseños…'));
+  adm('disenos').then(r => {
+    if (tab !== 'disenos') return;
+    D.disenos_pendientes = r.pendientes.length;
+    if (r.niveles.length < 2) return caja.replaceChildren(el('div', { class: 'vacio' }, 'Primero crea los niveles en Servicios → "Crear niveles de diseño".'));
+    const listo = r.ultimas >= 30 && r.aciertos / r.ultimas >= .9, pct = r.ultimas ? Math.round(r.aciertos / r.ultimas * 100) : 0;
+    const tit = !r.ia ? 'Mari decide' : r.auto ? 'Mora decide sola' : listo ? 'Mora ya está lista' : 'Mora está aprendiendo';
+    const det = !r.ia ? 'Cada respuesta se guarda como ejemplo. Para que Mora empiece a aprender falta OPENAI_API_KEY en Apps Script.'
+      : !r.ultimas ? 'Mora mira cada foto en silencio y se compara con lo que diga Mari.'
+      : 'Coincidió con Mari en ' + r.aciertos + ' de ' + r.ultimas + ' (' + pct + ' %).' + (r.cortos ? ' En ' + r.cortos + ' calculó menos tiempo del necesario.' : '') + (r.auto ? ' Las fotos dudosas las sigue viendo Mari.' : listo ? ' Ya puedes dejar que decida.' : ' La meta: 30 fotos con 90 % de aciertos.');
+    const b = r.ia && (r.auto || listo ? el('button', { class: 'btn' + (r.auto ? ' dos' : ''), on: async ev => { if (await con(ev.currentTarget, () => adm('config', { valores: { diseno_auto: r.auto ? 'NO' : 'SI' } })) === true) pintar(); } }, r.auto ? 'Volver a que decida Mari' : 'Que Mora decida sola')
+      : r.ultimas ? doble('Que Mora decida sola', 'Aún aprende. ¿Activar?', 'dos', async x => { if (await con(x, () => adm('config', { valores: { diseno_auto: 'SI' } })) === true) pintar(); }) : null);
+    caja.replaceChildren(el('div', { class: 'carta' }, el('b', { style: 'font-size:18px' }, tit), el('p', { class: 'sub', style: 'margin:4px 0 ' + (b ? '12px' : '0') }, det),
+        r.ia && !r.auto && r.ultimas ? el('div', { style: 'height:8px;border-radius:8px;background:#F3E3E6;overflow:hidden;margin-bottom:12px' }, el('div', { style: 'height:100%;background:#B4586B;width:' + Math.min(100, Math.round(r.total / 30 * 100)) + '%' })) : null, b),
+      el('h2', {}, 'Por revisar'), ...(r.pendientes.length ? r.pendientes.map(d => cartaDiseno(d, r)) : [el('div', { class: 'vacio' }, 'Ninguna foto por revisar.')]),
+      ...(r.autos.length ? [el('h2', {}, 'Decididos por Mora'), el('p', { class: 'sub' }, 'Si alguno está mal, corrígelo: también aprende de eso.'), ...r.autos.map(d => cartaDiseno(d, r, true))] : []));
+  }).catch(e => { if (tab === 'disenos') caja.replaceChildren(el('div', { class: 'vacio' }, e.message)); });
+  return [el('h1', {}, 'Diseños'), el('p', { class: 'sub' }, 'Mira la foto y toca el nivel. La cita se ajusta sola.'), caja];
+};
+function cartaDiseno(d, r, plegada) {
+  const carta = el('div', { class: 'carta' }), foto = el('div', { class: 'sub' }, 'Cargando foto…'), err = el('p', { class: 'err', role: 'alert', style: 'margin:0' });
+  let img = '';
+  const cargar = () => adm('captura', { id: d.id, cual: 'diseno' }).then(x => { img = x.imagen; foto.replaceChildren(el('img', { src: img, alt: 'Diseño de ' + (d.nombre || d.ig), style: 'display:block;width:100%;max-height:420px;object-fit:contain;border-radius:14px;background:#F3F1F2' })); }).catch(e => { foto.textContent = e.message; });
+  const elegir = async (nivel, forzar, solo) => {
+    const bs = [...carta.querySelectorAll('button')]; bs.forEach(x => { x.disabled = true; }); err.textContent = '';
+    try {
+      const x = await adm('nivel', { id: d.id, nivel, forzar, solo_ejemplo: solo, mini: img ? await miniatura(img) : '' });
+      D.disenos_pendientes = Math.max(0, D.disenos_pendientes - (plegada ? 0 : 1));
+      if (nivel === 'otro') return carta.remove();
+      const n = r.niveles.find(y => y.id === nivel).nombre;
+      carta.replaceChildren(el('b', {}, (d.nombre || '@' + d.ig) + ': ' + n), x.cita && el('div', { class: 'sub', style: 'margin:4px 0 0' }, x.cita.antes === x.cita.ahora ? 'Su cita ya tenía el tiempo correcto: ' + minutos(x.cita.ahora) + '.' : 'Su cita pasó de ' + minutos(x.cita.antes) + ' a ' + minutos(x.cita.ahora) + '.'),
+        x.ia && el('div', { class: 'sub', style: 'margin:4px 0 0' }, x.acerto ? 'Mora también dijo ' + x.ia + ' ✓' : 'Mora había dicho ' + x.ia + '. Ya aprendió de esta foto.'),
+        d.ig && el('div', { class: 'btns' }, el('button', { class: 'btn dos', on: () => { const t = x.mensaje + (d.cita ? '' : '\n' + new URL('./', location.href).href + '?ig=' + encodeURIComponent(d.ig)); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => aviso('Mensaje copiado: pégalo en su chat'), () => aviso(t)); window.open('https://ig.me/m/' + d.ig, '_blank'); } }, 'Copiar mensaje y abrir chat')));
+    } catch (e) {
+      bs.forEach(x => { x.disabled = false; });
+      if (e.codigo === 'CHOCA') err.replaceChildren(e.message, el('div', { class: 'btns' }, el('button', { class: 'btn dos', on: () => elegir(nivel, false, true) }, 'No tocar la cita'), el('button', { class: 'btn', on: () => elegir(nivel, true) }, 'Alargar igual')));
+      else err.textContent = e.message;
+    }
+  };
+  carta.append(...[el('b', { style: 'font-size:18px' }, d.nombre || '@' + d.ig), el('div', { class: 'sub', style: 'margin:0 0 10px' }, [d.origen === 'mora' ? 'Por Instagram' : 'Por la web', d.cita, d.pedido && 'Ella eligió: ' + d.pedido, plegada && 'Mora dijo: ' + (r.niveles.find(y => y.id === d.nivel) || {}).nombre + (d.motivo ? ' (' + d.motivo + ')' : '')].filter(Boolean).join(' · ')), foto,
+    el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px' }, r.niveles.map(n => el('button', { class: 'btn dos', style: 'flex-direction:column;gap:0;padding:10px;' + (plegada && n.id === d.nivel ? 'outline:2px solid #B4586B' : ''), on: () => elegir(n.id) }, n.nombre, el('small', { style: 'font-weight:400' }, n.extra)))),
+    el('button', { class: 'x', style: 'margin-top:8px', on: () => elegir('otro') }, 'No es un diseño de uñas'), err].filter(Boolean));
+  if (plegada) { foto.replaceChildren(el('button', { class: 'chip r', style: 'min-height:36px', on: cargar }, 'Ver foto')); } else cargar();
+  return carta;
+}
+
 // ============ MANICURISTAS ============
 VISTAS.equipo = () => {
   const ab = {}; D.manicuristas.forEach(m => { const a = m.nombre.slice(0, 3).toLowerCase(); (ab[a] = ab[a] || []).push(m.nombre); });
@@ -217,14 +270,14 @@ function fMan(m) {
 }
 
 // ============ SERVICIOS ============
-const NIVELES = [['Diseño sencillo', 'Detalle en 1 o 2 uñas: puntitos, líneas, corazones', 30, 10], ['Diseño intermedio', 'Detalle en varias uñas: flores, hojas, animal print', 45, 15], ['Diseño elaborado', 'Hecho a mano en casi todas las uñas', 60, 20], ['Diseño muy elaborado', 'Personajes, encapsulado, 3D o mucha pedrería', 90, 30], ['Diseño por confirmar', 'Sube tu foto y te confirmamos el precio', 60, '']];
+const NIVELES = [['Diseño sencillo', 'Detalle en 1 o 2 uñas: puntitos, líneas, corazones', 15, 10], ['Diseño intermedio', 'Detalle en varias uñas: flores, hojas, animal print', 30, 15], ['Diseño elaborado', 'A mano en casi todas las uñas, personajes, 3D, encapsulado o pedrería', 60, 20], ['Diseño por confirmar', 'Sube tu foto y te confirmamos el precio', 60, '']];
 const esNivel = s => /^dise[nñ]/i.test(s.categoria || '');
 /** Convierte los "Diseño" sueltos en niveles con tiempo y precio */
 async function crearNiveles(ev) {
   const b = ev.currentTarget; b.disabled = true; b.textContent = 'Creando…';
   try {
     const viejos = D.servicios.filter(s => /^diseño$/i.test(s.nombre.trim())).sort((x, y) => Number(x.precio) - Number(y.precio));
-    for (let i = 0; i < NIVELES.length; i++) { const [nombre, descripcion, duracion, precio] = NIVELES[i], v0 = i < 4 ? viejos.shift() : null; await adm('guardar', { tabla: 'Servicios', item: { id: v0 ? v0.id : undefined, nombre, descripcion, duracion, precio, categoria: 'Diseño', orden: 900 + i, visible: 'SI', solo_nuevas: 'NO' } }); }
+    for (let i = 0; i < NIVELES.length; i++) { const [nombre, descripcion, duracion, precio] = NIVELES[i], v0 = i < 3 ? viejos.shift() : null; await adm('guardar', { tabla: 'Servicios', item: { id: v0 ? v0.id : undefined, nombre, descripcion, duracion, precio, categoria: 'Diseño', orden: 900 + i, visible: 'SI', solo_nuevas: 'NO' } }); }
     for (const x of viejos) await adm('guardar', { tabla: 'Servicios', item: { id: x.id, nombre: x.nombre, duracion: x.duracion, visible: 'NO' } });
     aviso('Niveles creados. Revisa tiempos y precios.');
   } catch (e) { aviso(e.message); }
