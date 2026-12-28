@@ -150,7 +150,7 @@
   @keyframes gira { to { transform:rotate(1turn); } }
   .espera { flex:1; display:grid; place-content:center; justify-items:center; gap:14px; color:var(--rosa); min-height:220px; }
   .espera p { margin:0; color:var(--suave); }
-  .aviso { z-index:9; position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translate(-50%,120px); width:max-content; max-width:calc(100% - 40px); padding:13px 20px; border-radius:16px; background:#2C2426; color:#fff; font-size:15px; text-align:center; opacity:0; transition:.35s; pointer-events:none; }
+  .aviso { z-index:9; position:fixed; left:50%; bottom:calc(100px + env(safe-area-inset-bottom)); transform:translate(-50%,200px); width:max-content; max-width:calc(100% - 40px); padding:13px 20px; border-radius:16px; background:#2C2426; color:#fff; font-size:15px; text-align:center; opacity:0; transition:.35s; pointer-events:none; }
   .aviso.ve { transform:translate(-50%,0); opacity:1; }
   @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 </style>
@@ -283,12 +283,12 @@ function reconocer() {
   if (!igOk(ig)) { e.nueva = false; quienIg = ''; return (quien = Promise.resolve()); }
   if (quienIg === ig) return quien;
   quienIg = ig;
-  quien = api('clienta', { ig }, true).then(r => { if (quienIg !== ig) return; e.nueva = r.nueva; e.vista = ig; if (r.nombre && !e.nombre) e.nombre = r.nombre; })
+  quien = api('clienta', { ig }, true).then(r => { if (quienIg !== ig) return; e.nueva = r.nueva; e.vista = ig; e.dm = r.diseno || null; if (r.nombre && !e.nombre) e.nombre = r.nombre; })
     .catch(err => { quienIg = ''; if (err.codigo === 'RED') throw err; e.nueva = false; });
   quien.catch(() => {});
   return quien;
 }
-function noSoyYo() { Object.assign(e, { ig: '', nombre: '', telefono: '', nueva: false, vista: '' }); quienIg = ''; ls.set('yo', null); }
+function noSoyYo() { Object.assign(e, { dm: null, ig: '', nombre: '', telefono: '', nueva: false, vista: '' }); quienIg = ''; ls.set('yo', null); }
 function pedirDispo(forzar) {
   const k = e.sede + '|' + e.servicio.id;
   if (!forzar && dispo && dispoClave === k && Date.now() - dispo.t < 90000) return dispo;
@@ -499,32 +499,46 @@ const duda = () => svg('<svg viewBox="0 0 48 48" fill="none" stroke="currentColo
 PANTALLAS.diseno = () => {
   const l = niveles(), conPrecio = l.filter(s => s.precio), filas = [], n1 = el('b'), n2 = el('small');
   if (e.dis === null && e.foto) e.foto = '';
+  const decide = cfg.ia_diseno === 'decide', deDM = () => !!e.dm && !e.foto, dudosa = l.find(s => !s.precio);
+  if (e.dis === null && e.dm) e.dis = e.dm.nivel === 'basico' ? '' : l.some(s => s.id === e.dm.nivel) ? e.dm.nivel : dudosa ? dudosa.id : null;   // la foto que mandó por Instagram
+  let mirando = false;
   const seguir = el('button', { class: 'btn', on: () => {
     const s = l.find(x => x.id === e.dis);
-    if (s && !s.precio && !e.foto) { aviso('Sube la foto de tu diseño para calcular el tiempo.'); caja.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (s && !s.precio && !e.foto && !deDM()) { aviso('Sube la foto de tu diseño para calcular el tiempo.'); caja.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     fijarServicio(); pedirDispo(true); sigue();
   } }, 'Continuar'), barra = el('div', { class: 'cuenta-sel', role: 'status' }, el('div', {}, n1, n2), seguir);
   const caja = el('div', { style: 'scroll-margin:90px' });
   const pintar = () => {
     filas.forEach(([id, b]) => b.setAttribute('aria-checked', String(e.dis === id)));
-    barra.hidden = e.dis === null; caja.hidden = !e.dis;
-    if (e.dis === null) return;
+    barra.hidden = e.dis === null; caja.hidden = !e.dis && !decide; seguir.disabled = mirando;
     const c = componer(e.sel.concat(e.dis || [])), s = l.find(x => x.id === e.dis);
     n1.textContent = dura(c.duracion) + (c.precio ? ' · ' + soles(c.precio) : ''); n2.textContent = s && !s.precio ? 'Diseño por confirmar' : 'Con tu diseño';
     const obliga = s && !s.precio, archivo = el('input', { type: 'file', accept: 'image/*', onchange: async () => {
       const f = archivo.files[0]; if (!f) return;
       try { e.foto = await comprimir(f, 1200, .8); } catch (x) { e.foto = ''; aviso('No pudimos abrir esa imagen. Prueba con otra.'); }
+      if (e.foto && cfg.ia_diseno) {                           // Mora mira la foto; mientras aprende, no dice nada
+        const f0 = e.foto, p = api('nivel', { imagen: f0 }, true, 25000);
+        if (decide) {
+          mirando = true; pintar();
+          await p.then(r => {
+            if (e.foto !== f0) return;
+            if (r.decide) { e.dis = r.nivel === 'basico' ? '' : r.nivel; aviso('Listo, ya calculamos el tiempo de tu diseño.'); }
+            else if (dudosa) { e.dis = dudosa.id; aviso('Mari revisará tu foto y te confirma el precio.'); }
+          }).catch(() => { if (dudosa && !e.dis) e.dis = dudosa.id; });
+          mirando = false;
+        } else p.catch(() => {});
+      }
       pintar();
     } });
-    caja.replaceChildren(el('h2', {}, 'Foto de tu diseño' + (obliga ? '' : ' (opcional)')), e.foto
-      ? el('label', { class: 'subir lista' }, archivo, el('img', { src: e.foto, alt: 'Tu diseño' }), el('span', {}, el('b', {}, 'Foto lista'), el('small', {}, 'Toca para cambiarla')))
-      : el('label', { class: 'subir', style: 'min-height:84px;margin-bottom:20px' }, archivo, 'Subir foto', el('small', {}, 'Así tu manicurista llega preparada')));
+    caja.replaceChildren(el('h2', {}, decide ? 'Sube la foto y te decimos el tiempo' : 'Foto de tu diseño' + (obliga && !deDM() ? '' : ' (opcional)')), mirando ? el('div', { class: 'subir', style: 'min-height:84px;margin-bottom:20px' }, el('div', { class: 'gira' }), 'Mirando tu diseño') : e.foto
+      ? el('label', { class: 'subir lista' }, archivo, el('img', { src: e.foto, alt: 'Tu diseño' }), el('span', {}, el('b', {}, !decide || e.dis === null ? 'Foto lista' : !e.dis ? 'Tu diseño es básico' : s.precio ? 'Tu diseño es ' + s.nombre.replace(/^diseño\s+/i, '').toLowerCase() : 'Mari te confirmará el precio'), el('small', {}, decide && s ? '+' + dura(s.duracion) + (s.precio ? ' · +' + soles(s.precio) : '') + '. Toca para cambiar la foto' : 'Toca para cambiarla')))
+      : el('label', { class: 'subir', style: 'min-height:84px;margin-bottom:20px' }, archivo, deDM() ? 'Ya tenemos tu foto de Instagram' : 'Subir foto', el('small', {}, deDM() ? 'Toca si quieres mandar otra' : 'Así tu manicurista llega preparada')));
   };
   const op = (id, dib, tit, sub, extra) => { const b = el('button', { class: 'op nivel', role: 'radio', on: () => { const antes = e.dis; e.dis = id; pintar(); if (id && antes !== id) setTimeout(() => caja.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60); } }, el('span', { class: 'ico', 'aria-hidden': 'true' }, dib), el('div', { class: 'cuerpo' }, el('b', {}, tit), sub && el('small', {}, sub), el('em', { class: 'num' }, extra))); filas.push([id, b]); return b; };
   const lista = el('div', { role: 'radiogroup', 'aria-label': 'Nivel de diseño' }, op('', dibujoNivel(0), 'Básico', 'Un color, francesa, ojo de gato, perlado o aurora', 'Incluido'),
     l.map(s => op(s.id, s.precio ? dibujoNivel(conPrecio.length < 2 ? 3 : 1 + Math.round(conPrecio.indexOf(s) * 3 / (conPrecio.length - 1))) : duda(), s.precio ? may(s.nombre.replace(/^diseño\s+/i, '')) : 'No estoy segura', s.descripcion, s.precio ? '+' + dura(s.duracion) + ' · +' + soles(s.precio) : 'Precio por confirmar')));
   pintar();
-  return [el('h1', {}, '¿Qué diseño quieres?'), el('p', { class: 'bajada' }, 'Así te guardamos el tiempo que necesitas. El precio final lo confirma tu manicurista.'), lista, caja, barra];
+  return [el('h1', {}, '¿Qué diseño quieres?'), el('p', { class: 'bajada' }, 'Así te guardamos el tiempo que necesitas. El precio final lo confirma tu manicurista.'), ...(decide ? [caja, el('h2', {}, 'O elige tú'), lista] : [lista, caja]), barra];
 };
 
 PANTALLAS.manicurista = () => {
