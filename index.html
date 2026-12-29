@@ -335,7 +335,9 @@ function pedirDispo(forzar) {
   dispo.catch(() => { if (dispoClave === k) dispo = null; });
   return dispo;
 }
-const mansSede = () => cfg.manicuristas.filter(m => m.sedes.includes(e.sede) && m.hace !== 'cabello');
+const deUnas = () => cfg.manicuristas.filter(m => m.sedes.includes(e.sede) && m.hace !== 'cabello');
+/** La que también hace cabello (Mari en Surco) queda para el final: solo se ofrece cuando las demás ya no tienen espacio */
+const mansSede = () => { const l = deUnas(), otras = l.filter(m => m.hace !== 'todo'); return otras.length ? otras : l; };
 const soloCabello = () => !!cabId() && e.sel.every(id => cabello().servicios.includes(id));                       // ya sabe quién la atiende: lo decidió Mari
 const nombreSede = id => (cfg.sedes.find(s => s.id === id) || {}).nombre || id;
 
@@ -466,6 +468,22 @@ function leerContacto() {
 function ocupado(b, txt) { b.disabled = true; b.dataset.t = b.textContent; b.replaceChildren(el('span', { class: 'gira' }), txt); }
 function libre(b) { b.disabled = false; b.textContent = b.dataset.t; }
 
+/** Manos (packs y promos con rubber, acrílicas o gel incluidos) y pies: se hace una sola cosa en cada parte. Retiros, parches y diseños sí se suman. */
+const parteDe = s => /retiro|parche|reconstrucci/i.test(s.nombre) || s.nivel ? '' : s.solo_nuevas || (/^mano/i.test(s.categoria) && s.duracion >= 45) || (!s.nivel && /^promo/i.test(s.categoria) && /rubber|acr[ií]lic|\bgel\b/i.test(s.nombre)) ? 'manos' : /^pie/i.test(s.categoria) && s.duracion >= 30 && !s.desde ? 'pies' : '';
+const trae = (s, re) => re.test(s.nombre) && /\+/.test(s.nombre) || /^pack premium/i.test(s.nombre), LIF = /lifting/i, LAM = /laminado/i;
+/** Agrega un servicio: cambia el que ya había en esa parte y no cobra dos veces lo que ya viene incluido */
+function sumar(sel, s) {
+  const l = sel.map(id => cfg.servicios.find(x => x.id === id)).filter(Boolean), parte = parteDe(s), suelto = x => !/\+/.test(x.nombre) && !x.solo_nuevas, re = suelto(s) ? [LIF, LAM].find(r => new RegExp('^' + r.source, 'i').test(s.nombre)) : null;
+  const ya = re && l.find(x => trae(x, re));
+  if (ya) { aviso('Ya viene incluido en ' + ya.nombre); return sel; }
+  const fuera = l.filter(x => (parte && parteDe(x) === parte) || (!suelto(s) && suelto(x) && [LIF, LAM].some(r => new RegExp('^' + r.source, 'i').test(x.nombre) && trae(s, r))));
+  const antes = fuera.filter(x => parteDe(x) === parte && parte);
+  if (antes.length) aviso('Cambiamos ' + antes.map(x => x.nombre).join(' y ') + ' por ' + s.nombre);
+  return sel.filter(id => !fuera.some(x => x.id === id)).concat(s.id);
+}
+/** Si por el enlace llegaron dos de la misma parte, vale la última */
+const unaPorParte = sel => sel.filter((id, i) => { const s = cfg.servicios.find(x => x.id === id), p = s && parteDe(s); return !p || !sel.slice(i + 1).some(o => { const y = cfg.servicios.find(x => x.id === o); return y && parteDe(y) === p; }); });
+
 // Íconos de las categorías, dibujados para Essence
 const TRAZO = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"', LLENO = 'fill="#E9A9B4" stroke="currentColor" stroke-width="2" stroke-linejoin="round"';
 const ICONOS = {
@@ -493,7 +511,7 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     destino ? 'Lo hacemos en ' + nombreSede(destino) + '.' : 'Elige otra sede.', destino && el('button', { class: 'btn', on: () => { e.deMora = e.deMora || !!e.eraMora; irSede(destino, true); } }, 'Cambiar a ' + nombreSede(destino))) : null;
   // Cabello: primero Mari pone precio y tiempo. Lo que aprobó se marca o se quita junto.
   const falta = e.sel.map(id => todos.find(s => s.id === id)).filter(s => s && s.desde && !cotizado(s));
-  e.sel = e.sel.filter(id => todos.some(s => s.id === id && (!s.desde || cotizado(s))));
+  e.sel = unaPorParte(e.sel.filter(id => todos.some(s => s.id === id && (!s.desde || cotizado(s)))));
   if (cabId()) e.sel = [...new Set(e.sel.concat(cabello().servicios.filter(id => todos.some(s => s.id === id))))];
   const pideCab = el('div', { class: 'guia', style: 'margin-bottom:18px', role: 'status', hidden: true });
   const verCab = (l, baja) => {
@@ -520,8 +538,8 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     if (s.desde && !cotizado(s)) return verCab([s], true);
     if (cotizado(s)) { const g = cabello().servicios.filter(id => todos.some(x => x.id === id)); e.sel = e.sel.includes(s.id) ? e.sel.filter(x => !g.includes(x)) : e.sel.concat(g); return refrescarSel(); }
     if (e.sel.includes(s.id)) e.sel = e.sel.filter(x => x !== s.id);
-    else if (e.sel.length >= 8) return aviso('Puedes elegir hasta 8 servicios.');
-    else e.sel = (s.solo_nuevas ? e.sel.filter(x => !packs.some(p => p.id === x)) : e.sel).concat(s.id);   // un solo pack
+    else if (sumar(e.sel, s).length > 8) return aviso('Puedes elegir hasta 8 servicios.');
+    else e.sel = sumar(e.sel, s);
     refrescarSel();
   };
   const casilla = (s, clase, ...h) => { const b = el('button', { class: clase, role: 'checkbox', on: alternar(s) }, ...h); filas.push([s.id, b]); return b; };
@@ -625,7 +643,7 @@ PANTALLAS.amiga = () => conDatos(() => cfgLista, 'Un momento', () => {
     err.textContent = ''; e.fecha = ''; e.hora = null; pedirDispo(true); sigue();
   };
   const fila = s => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true', style: 'flex:none' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>'));
-    const b = el('button', { class: 'serv', role: 'checkbox', on: () => { a.sel = a.sel.includes(s.id) ? a.sel.filter(x => x !== s.id) : a.sel.length >= 8 ? a.sel : (s.solo_nuevas ? a.sel.filter(x => !l.find(y => y.id === x).solo_nuevas) : a.sel).concat(s.id); ver(); } }, m, el('span', {}, s.nombre, el('small', {}, [s.solo_nuevas ? 'Solo si es su primera visita' : s.descripcion, dura(s.duracion)].filter(Boolean).join(' · '))), s.precio ? el('em', { class: 'num' }, soles(s.precio)) : null); marcas.push([s.id, b]); return b; };
+    const b = el('button', { class: 'serv', role: 'checkbox', on: () => { a.sel = a.sel.includes(s.id) ? a.sel.filter(x => x !== s.id) : a.sel.length >= 8 ? a.sel : sumar(a.sel, s); ver(); } }, m, el('span', {}, s.nombre, el('small', {}, [s.solo_nuevas ? 'Solo si es su primera visita' : s.descripcion, dura(s.duracion)].filter(Boolean).join(' · '))), s.precio ? el('em', { class: 'num' }, soles(s.precio)) : null); marcas.push([s.id, b]); return b; };
   const grupos = cats.map(c => { const de = l.filter(s => (s.categoria || 'Otros') === c), lista = el('div', { hidden: !de.some(s => a.sel.includes(s.id)) }, de.map(fila)), b = el('button', { class: 'cab', 'aria-expanded': String(!lista.hidden), on: () => { lista.hidden = !lista.hidden; g.classList.toggle('abre', !lista.hidden); b.setAttribute('aria-expanded', String(!lista.hidden)); } }, el('div', { class: 'cuerpo' }, el('b', {}, c), el('small', {}, de.length + (de.length === 1 ? ' servicio' : ' servicios'))), el('i', { 'aria-hidden': 'true' })), g = el('div', { class: 'grupo' + (lista.hidden ? '' : ' abre') }, b, lista); return g; });
   ver();
   return [el('h1', {}, '¿Qué se hace tu amiga?'), el('p', { class: 'bajada' }, 'Una sola reserva para las dos.'), el('label', {}, 'Su nombre', nom), pideCon, err, grupos,
@@ -642,7 +660,9 @@ PANTALLAS.manicurista = () => {
   pedirDispo();
   const op = (m, sub) => el('button', { class: 'op', on: ev => { if ((e.man && e.man.id) !== (m && m.id)) { e.fecha = ''; e.hora = null; } e.man = m; elegir(ev.currentTarget, sigue); } },
     m && fotos[m.id] ? el('img', { src: fotos[m.id], alt: '', style: 'width:64px;height:64px;border-radius:50%;flex:none;object-fit:cover' }) : el('span', { class: 'inicial', 'aria-hidden': 'true', style: 'width:64px;height:64px;font-size:22px' }, m ? m.nombre.charAt(0).toUpperCase() : '✦'), el('div', { class: 'cuerpo' }, el('b', {}, m ? m.nombre : 'Cualquiera'), sub && el('small', {}, sub)));
-  return [el('h1', {}, '¿Con quién?'), el('p', { class: 'bajada' }, 'Si te da igual, verás más horarios.'), op(null, 'La primera disponible'), mansSede().map(m => op(m))];
+  const final = el('div', { style: 'display:contents' }), l = mansSede(), resto = deUnas().filter(m => !l.includes(m));
+  if (resto.length && dispo) dispo.then(d => { if (!l.some(m => Object.keys(d[m.id] || {}).length)) final.replaceChildren(...resto.filter(m => Object.keys(d[m.id] || {}).length).map(m => op(m))); }).catch(() => {});
+  return [el('h1', {}, '¿Con quién?'), el('p', { class: 'bajada' }, 'Si te da igual, verás más horarios.'), op(null, 'La primera disponible'), mansSede().map(m => op(m)), final];
 };
 let llenos = [];
 const libres = d => d[e.man ? e.man.id : ''] || {};
