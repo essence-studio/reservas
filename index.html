@@ -518,11 +518,16 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
   } }, 'Continuar'));
   /** Si junta servicios que tienen promo, se le pone la promo: nunca paga de más */
   const conPromo = () => {
-    const uno = (re, l) => l.find(s => re.test(s.nombre)), sel = e.sel.map(id => todos.find(s => s.id === id)).filter(Boolean), rub = uno(/^manicure rubber/i, sel), acr = uno(/^esculpidas en acr/i, sel), lif = uno(/^lifting/i, sel), lam = uno(/^laminado/i, sel);
-    if ((!rub && !acr) || (!lif && !lam)) return;
-    const dos = lif && lam, p = rub ? (e.nueva ? uno(dos ? /^pack premium/i : /^pack b[aá]sic/i, todos) : dos ? null : todos.find(s => s.solo_antiguas && (lif ? /^rubber \+ lifting/i : /^rubber \+ laminado/i).test(s.nombre))) : e.nueva && !dos ? uno(lif ? /^acr[ií]licas \+ lifting/i : /^acr[ií]licas \+ laminado/i, todos) : null;
-    if (!p) return;
-    const quita = [rub || acr, lif, lam].filter(Boolean).map(s => s.id);
+    const uno = (re, l) => l.find(s => re.test(s.nombre)), sel = e.sel.map(id => todos.find(s => s.id === id)).filter(Boolean), rub = uno(/^manicure rubber/i, sel), acr = uno(/^esculpidas en acr/i, sel), lif = uno(/^lifting[^+]*$/i, sel), lam = uno(/^laminado/i, sel);
+    // Una promo ya puesta cuenta por lo que trae: si agrega lo que falta, pasa a la promo completa
+    const trae = sel.find(s => /^(pack b[aá]sic|(rubber|acr[ií]licas) \+ (lifting|laminado)[^+]*$|lifting[^+]*\+ laminado)/i.test(s.nombre)), n = trae ? trae.nombre : '', solo = x => x && x !== trae ? x : null;
+    const R = !!rub || /^(pack|rubber)/i.test(n), A = !!acr || /^acr/i.test(n), L = !!solo(lif) || /lifting/i.test(n), M = !!solo(lam) || /laminado/i.test(n), pb = /^pack/i.test(n);
+    if (!(L || M || pb) || (R && A) || (trae && !(rub || acr || solo(lif) || solo(lam)))) return;
+    const dos = L && M, de = re => todos.find(s => re.test(s.nombre) && (e.nueva ? !s.solo_antiguas : !s.solo_nuevas));
+    const p = pb ? (lif || lam ? de(/^pack premium/i) : null) : R ? (e.nueva ? de(dos ? /^pack premium/i : /^pack b[aá]sic/i) : de(dos ? /^rubber \+ lifting[^+]*\+ laminado/i : L ? /^rubber \+ lifting[^+]*$/i : /^rubber \+ laminado/i))
+      : A ? (dos ? de(/^acr[ií]licas \+ (lifting[^+]*\+ laminado|promo lifting)/i) : e.nueva ? de(L ? /^acr[ií]licas \+ lifting[^+]*$/i : /^acr[ií]licas \+ laminado/i) : null) : dos ? de(/^lifting[^+]*\+ laminado/i) : null;
+    if (!p || p === trae) return;
+    const quita = [trae, rub, acr, lif, lam].filter(Boolean).map(s => s.id);
     e.sel = e.sel.filter(id => !quita.includes(id) && !(p.solo_nuevas && packs.some(x => x.id === id))).concat(p.id); aviso('Te pusimos la promo: ' + p.nombre + ', ' + soles(p.precio));
   };
   const refrescarSel = () => {
