@@ -666,7 +666,7 @@ PANTALLAS.datos = () => {
   const s = total(), b = el('button', { class: 'btn', type: 'submit' }, s.adelanto ? 'Continuar al adelanto' : 'Confirmar mi cita');
   return el('form', { style: 'display:contents', noValidate: true, onsubmit: ev => { ev.preventDefault(); reservar(b); } },
     el('h1', {}, 'Tus datos'),
-    el('p', { class: 'bajada' }, s.adelanto ? 'Para confirmar pedimos un adelanto de ' + soles(s.adelanto) + (e.amiga && e.amiga.sel.length ? ' por las dos' : '') + '.' : 'Con esto queda lista tu cita.'),
+    el('p', { class: 'bajada' }, s.adelanto ? 'Para confirmar pedimos un adelanto de ' + soles(s.adelanto) + (e.amiga && e.amiga.sel.length ? ' por las dos' : '') + ', se descuenta del total. Si no puedes venir, el adelanto no se devuelve.' : 'Con esto queda lista tu cita.'),
     el('label', {}, 'Nombre y apellido', el('input', { type: 'text', id: 'nom', name: 'name', value: limpiarNombre(e.nombre), placeholder: 'Como te llamas', autocomplete: 'name', autocapitalize: 'words', maxLength: 50 })),
     el('label', {}, 'Celular', campoTel()),
     bloqueIg(),
@@ -752,6 +752,7 @@ PANTALLAS.pago = () => {
   return [
     relojito, otra,
     el('div', { class: 'monto' }, el('h1', { style: 'font-size:17px;letter-spacing:0;font-weight:600' }, 'Adelanto para confirmar'), el('b', { class: 'num' }, soles(r.adelanto))),
+    el('p', { class: 'nota', style: 'text-align:center;margin-top:-6px' }, 'Se descuenta del total. Si no puedes venir, el adelanto no se devuelve.'),
     cuentas.map(cuenta),
     r.precio > r.adelanto && el('label', { style: 'display:flex;align-items:center;gap:12px;min-height:44px' }, el('input', { type: 'checkbox', id: 'total', style: 'width:24px;height:24px;margin:0;flex:none;accent-color:#B4586B' }), 'Pagué el total: ' + soles(r.precio)),
     subir, el('div', { class: 'fijo' }, el('p', { class: 'error', id: 'err', role: 'alert' }), b)
