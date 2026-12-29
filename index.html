@@ -599,7 +599,7 @@ PANTALLAS.diseno = () => conDatos(() => reconocer(), 'Un momento', () => {
     pide.replaceChildren(...[el('b', {}, 'Sube la foto de tu diseño'), 'Puedes mandar hasta 3. Mari te dice el precio y el tiempo.', cuadros(fs, err), igFoto(), err, b].filter(Boolean)); };
   const mostrar = () => { formar(); pide.hidden = false; setTimeout(() => pide.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60); };
   const pide = el('div', { class: 'guia', hidden: !espera && !abre, role: 'status', style: espera ? 'margin-bottom:18px' : '' });
-  if (espera) { pide.append(el('b', {}, 'Mari está viendo tu foto'), textoEspera(), el('button', { class: 'btn tres', on: mostrar }, 'Mandar otra foto')); esperarAMari('dm', x => { e.dis = x.basico ? null : 'mari'; aviso(x.basico ? 'Tu diseño ya viene incluido 💕 Toca Básico' : '¡Mari aprobó tu diseño! 💕'); }); }
+  if (espera) { pide.append(el('b', {}, 'Mari está viendo tu foto'), textoEspera(), el('button', { class: 'btn tres', on: mostrar }, 'Mandar otra foto')); esperarAMari('dm', x => { aviso(x.basico ? 'Tu diseño ya viene incluido 💕' : '¡Mari aprobó tu diseño! 💕 ' + ['+' + dura(x.minutos), x.precio && '+' + soles(x.precio)].filter(Boolean).join(' · ')); return deFrente(); }); }
   else if (abre) formar();
   return [el('h1', {}, '¿Qué diseño quieres?'), el('p', { class: 'bajada' }, 'Así te guardamos el tiempo que necesitas.'), espera && pide,
     d && !d.basico && op(DIB.otro, may(d.nombre), 'Aprobado por Mari', '+' + dura(d.minutos) + (d.precio ? ' · +' + soles(d.precio) : ''), ya('mari')),
@@ -802,6 +802,20 @@ function comprimir(f, lado = 1600, calidad = .85) {
   });
 }
 
+/** Con todo decidido y lo de Mari aprobado, salta a lo que falta: con quién, día y hora */
+function deFrente() {
+  const d = aprobado();
+  if (cabId()) e.sel = [...new Set(e.sel.concat(cabello().servicios))];
+  const l = e.sel.map(id => cfg.servicios.find(s => s.id === id));
+  if (!e.sede || !l.length || l.some(s => !s || !deSede(s) || (s.desde && !cotizado(s)) || (susSedes(s).length && !susSedes(s).includes(e.sede)) || (s.solo_nuevas && !e.nueva) || (s.solo_antiguas && e.nueva))) return false;
+  const falta = pideDiseno() && !d;
+  if (pideDiseno() && d) e.dis = d.basico ? '' : 'mari';
+  fijarServicio();
+  if (!e.servicio) return false;
+  pedirDispo(true); e.paso = 'servicio';
+  ir(falta ? 'diseno' : pasos().find(p => ORDEN.indexOf(p) > ORDEN.indexOf('diseno')));
+  return true;
+}
 // ============ FOTOS PARA MARI ============
 /** Hasta 3 fotos en cuadraditos. `l` guarda las imágenes ya achicadas. */
 function cuadros(l, err) {
@@ -830,8 +844,8 @@ async function mandarFotos(b, err, l, datos) {
   const paso = e.paso; e.idFoto = e.idFoto || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   ocupado(b, 'Enviando');
   try {
-    const r = await api('mandarFoto', Object.assign({ ig, nombre: e.nombre, imagenes: l, idem: e.idFoto }, datos), true, 90000);
-    e.idFoto = ''; l.length = 0; e.noche = r.noche; e.otraFoto = false; e.quiereCab = []; e.cabDet = ''; e.cabLargo = '';
+    const r = await api('mandarFoto', Object.assign({ ig, nombre: e.nombre, imagenes: l, idem: e.idFoto, sede: e.sede, junto: e.sel }, datos), true, 90000);
+    ls.set('conAmiga', e.amiga ? Date.now() : null); e.idFoto = ''; l.length = 0; e.noche = r.noche; e.otraFoto = false; e.quiereCab = []; e.cabDet = ''; e.cabLargo = '';
     if (e.ig !== ig) { e.ig = ig; e.sinIg = false; ls.set('yo', Object.assign(ls.get('yo') || {}, { ig })); }
     quienIg = '';
     if (e.paso === paso) ir(paso, true);
@@ -849,7 +863,7 @@ function esperarAMari(cual, listo) {
       quienIg = ''; await reconocer();
       const x = e[cual];
       if (e.paso !== paso || mirar !== yo || (x && x.estado === 'PENDIENTE')) return;
-      if (x && x.estado === 'LISTO') listo(x); else aviso('Mari te escribe por Instagram para coordinarlo.');
+      if (x && x.estado === 'LISTO') { if (listo(x)) return; } else aviso('Mari te escribe por Instagram para coordinarlo.');
       ir(paso, true);
     } catch (z) {} finally { va = false; }
   };
@@ -966,6 +980,11 @@ function nueva() {
       if (x.codigo === 'RED' && (cfg.pago || {}).cuentas) { e.reserva = g; e.sede = g.sede; e.sel = String(g.servicios || '').split(',').filter(Boolean); volverAmiga(g); e.servicio = componer(e.sel); separarDiseno(); if (e.dis === null) e.dis = ''; const t = lima(g.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(m => m.nombre === g.manicurista && m.hace !== 'cabello') || null; aviso('Tu internet está lento. Puedes subir tu captura igual.'); return ir('pago'); }
       ls.set('reserva', null); e.reserva = null; e.sede = ''; e.servicio = null;
     }
+  }
+  // Enlace que mandó Mora cuando Mari aprobó: su sede y sus servicios ya están elegidos
+  if (link.get('d') === '1' && e.sedeMora && e.sel.length) {
+    $('main').replaceChildren(espera('Preparando tu cita'));
+    try { await Promise.all([c, reconocer()]); if ((aprobado() || cabello()) && cfg.sedes.some(s => s.id === e.sedeMora)) { e.sede = e.sedeMora; history.replaceState('servicio', '', location.pathname); const am = ls.get('conAmiga'); if (am && Date.now() - am < 86400000) e.amiga = e.amiga || { nombre: '', contacto: '', sel: [], seguidas: false }; if (!deFrente()) ir('servicio'); return; } } catch (x) { e.sede = ''; }
   }
   ir('sede');
   Promise.allSettled([c, reconocer()]).then(repintarSede);
