@@ -917,45 +917,54 @@ PANTALLAS.fin = () => {
   ];
 };
 const dir = s => (cfg.sedes.find(x => x.id === s) || {}).direccion || '';
+/** Abre su chat en la app de Instagram, nunca como página web. Si ya está dentro de Instagram, el chat está justo detrás de esta página. */
+function botonInstagram(i) {
+  const web = 'https://ig.me/m/' + encodeURIComponent(i), dentro = /Instagram/.test(UA), app = '#Intent;scheme=https;package=com.instagram.android;';
+  if (!dentro) return el('a', { class: 'btn dos', rel: 'noopener', target: IOS || ANDROID ? null : '_blank', href: ANDROID ? 'intent://ig.me/m/' + encodeURIComponent(i) + app + 'S.browser_fallback_url=' + encodeURIComponent(web) + ';end' : web }, 'Escribir por Instagram');
+  const caja = el('div', { style: 'display:grid;gap:10px' });
+  const guia = () => { if (!caja.querySelector('.guia')) caja.append(el('div', { class: 'guia', role: 'status' }, el('b', {}, 'Tu chat está detrás de esta página'), 'Toca la ✕ o la flecha de arriba a la izquierda para cerrarla y vuelves a tu chat con nosotras. Tu cita queda guardada.')); caja.lastChild.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  caja.append(el('button', { class: 'btn dos', on: () => {
+    let salio = false; const m = () => { salio = true; }; window.addEventListener('pagehide', m, { once: true }); document.addEventListener('visibilitychange', m, { once: true });
+    try { window.close(); } catch (x) {}
+    try { location.href = ANDROID ? 'intent://ig.me/m/' + encodeURIComponent(i) + app + 'end' : 'instagram://direct-inbox'; } catch (x) {}
+    setTimeout(() => { if (!salio) guia(); }, 1500);
+  } }, 'Escribir por Instagram'));
+  return caja;
+}
 function contacto(texto) {
   const w = (cfg.whatsapp || '').replace(/\D/g, ''), i = limpiarIg(cfg.instagram);
   const caja = el('div', { style: 'display:grid;gap:10px' });
   if (w) caja.append(el('a', { class: 'btn dos', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + (w.length === 9 ? '51' + w : w) + '?text=' + encodeURIComponent(texto) }, 'Escribir por WhatsApp'));
-  if (i) caja.append(el('a', { class: 'btn dos', target: '_blank', rel: 'noopener', href: 'https://ig.me/m/' + encodeURIComponent(i) }, 'Escribir por Instagram'));
+  if (i) caja.append(botonInstagram(i));
   return caja.childElementCount ? caja : null;
 }
 // ============ CALENDARIO DEL TELÉFONO ============
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), ANDROID = /Android/.test(UA);
+const enSafari = u => 'x-safari-' + u;          // en iPhone, saca un enlace de Instagram a Safari
 const EN_APP = /Instagram|FBAN|FBAV|FB_IAB|Barcelona|TikTok|musical_ly|Line\//.test(UA) || (IOS && navigator.standalone);
 function botonCalendario(r) {
   const z = ms => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, ''), tit = 'Essence Studio: ' + r.servicio, lug = ['Essence Studio ' + nombreSede(r.sede), dir(r.sede)].filter(Boolean).join(', ');
   const google = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: tit, dates: z(r.inicio) + '/' + z(r.fin), location: lug, ctz: 'America/Lima' });
   const outlook = 'https://outlook.live.com/calendar/0/deeplink/compose?' + new URLSearchParams({ path: '/calendar/action/compose', rru: 'addevent', subject: tit, startdt: new Date(r.inicio).toISOString(), enddt: new Date(r.fin).toISOString(), location: lug });
   const servidor = window.API_URL + '?' + new URLSearchParams({ action: 'ics', id: r.id, t: r.token });
+  const suscribe = servidor.replace(/^https?:/, 'webcal:'), fuera = location.origin + location.pathname + '?' + new URLSearchParams({ cita: r.id, t: r.token, cal: 1 });
   const intento = u => 'intent://' + u.replace(/^https:\/\//, '') + '#Intent;scheme=https;S.browser_fallback_url=' + encodeURIComponent(u) + ';end';
-  const esc = s => s.replace(/([\\;,])/g, '\\$1');
-  const archivo = () => {
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Essence Studio//Reservas//ES', 'METHOD:PUBLISH', 'BEGIN:VEVENT', 'UID:' + r.id + '@essence', 'DTSTAMP:' + z(Date.now()), 'DTSTART:' + z(r.inicio), 'DTEND:' + z(r.fin), 'SUMMARY:' + esc(tit), 'LOCATION:' + esc(lug), 'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(tit), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    const u = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' })), a = el('a', { href: u, download: 'cita-essence.ics' });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
-  };
   const extra = el('div', { style: 'display:grid;gap:10px' });
-  const guia = () => { if (extra.querySelector('.guia')) return; extra.prepend(el('div', { class: 'guia', role: 'status' }, el('b', {}, 'Un paso más'), 'Instagram no deja abrir el calendario desde aquí. Toca los tres puntos ⋯ de arriba y elige “Abrir en el navegador”. Verás esta misma cita con el botón listo.',
+  const guia = () => { if (extra.querySelector('.guia')) return; extra.prepend(el('div', { class: 'guia', role: 'status' }, el('b', {}, 'Un paso más'), IOS ? el('a', { class: 'btn', style: 'margin-bottom:12px', href: suscribe }, 'Abrir Calendario del iPhone') : null, (IOS ? 'Si no se abre' : 'Instagram no dejó abrir tu calendario') + ', toca los tres puntos ⋯ de arriba y elige “Abrir en el navegador”. Verás esta misma cita con el botón listo.',
     el('button', { class: 'btn', on: ev => { const b = ev.currentTarget; copiar(location.href, b); setTimeout(() => { b.textContent = 'Copiar enlace de mi cita'; }, 1900); } }, 'Copiar enlace de mi cita'))); };
   /** Sale de Instagram; si en 2,5 s la página sigue a la vista, explica cómo hacerlo a mano */
   const salir = fn => { let salio = false; const m = () => { salio = true; }; ['pagehide', 'blur'].forEach(x => window.addEventListener(x, m, { once: true })); document.addEventListener('visibilitychange', m, { once: true }); try { fn(); } catch (x) {} setTimeout(() => { if (!salio) guia(); }, 2500); };
   const opciones = () => {
     if (extra.querySelector('.otras')) return;
     const texto = tit + '\n' + may(diaTxt(lima(r.inicio).fecha)) + ', ' + hora(lima(r.inicio).min) + '\n' + lug;
-    extra.append(el('div', { class: 'otras' }, el('a', { href: ANDROID && EN_APP ? intento(google) : google, target: ANDROID && EN_APP ? null : '_blank', rel: 'noopener' }, 'Google Calendar'), el('a', { href: outlook, target: '_blank', rel: 'noopener' }, 'Outlook'),
-      el('button', { on: () => { if (EN_APP) location.href = servidor; else archivo(); } }, 'Apple u otro (.ics)'), el('button', { on: ev => { const b = ev.currentTarget; copiar(texto, b); setTimeout(() => { b.textContent = 'Copiar datos'; }, 1900); } }, 'Copiar datos')));
+    extra.append(el('div', { class: 'otras' }, [[google, 'Google Calendar'], [outlook, 'Outlook']].map(([u, t]) => el('a', { href: !EN_APP ? u : ANDROID ? intento(u) : IOS ? enSafari(u) : u, target: EN_APP ? null : '_blank', rel: 'noopener' }, t)),
+      el('button', { on: () => { location.href = EN_APP && IOS ? suscribe : EN_APP && ANDROID ? intento(servidor) : servidor; } }, 'Apple u otro (.ics)'), el('button', { on: ev => { const b = ev.currentTarget; copiar(texto, b); setTimeout(() => { b.textContent = 'Copiar datos'; }, 1900); } }, 'Copiar datos')));
   };
   const principal = () => {
     opciones();
     if (IOS) {
-      if (EN_APP) return salir(() => window.open('x-safari-' + location.href, '_blank'));
-      if (/CriOS|FxiOS|EdgiOS|OPiOS|OPT\//.test(UA)) { location.href = servidor; return; }   // estos solo aceptan el archivo desde un servidor
-      return archivo();
+      if (EN_APP) return salir(() => { location.href = enSafari(fuera); });          // sin ventana nueva: dentro de Instagram se quedaba en blanco
+      location.href = servidor; return;                                              // iPhone solo muestra "Agregar a Calendario" si el archivo viene de un servidor
     }
     if (ANDROID && EN_APP) return salir(() => { location.href = intento(google); });
     window.open(google, '_blank') || (location.href = google);
@@ -981,7 +990,7 @@ function nueva() {
   const c = cargarCfg(), g = ls.get('reserva');
   if (cita && tk) {                                            // enlace a una cita ya hecha (por ejemplo, abierta en Safari)
     $('main').replaceChildren(espera('Buscando tu cita'));
-    try { const j = await api('estado', { id: cita, token: tk }, true); await c.catch(() => {}); if (j.reserva.estado !== 'RETENIDA' && j.reserva.estado !== 'EXPIRADA') { e.reserva = { token: tk }; guardar(j.reserva); return ir('fin'); } } catch (x) { aviso(x.message); }
+    try { const j = await api('estado', { id: cita, token: tk }, true); await c.catch(() => {}); if (j.reserva.estado !== 'RETENIDA' && j.reserva.estado !== 'EXPIRADA') { e.reserva = { token: tk }; guardar(j.reserva); ir('fin'); if (link.get('cal') === '1' && IOS && !EN_APP && j.reserva.estado === 'CONFIRMADA') setTimeout(() => { location.href = window.API_URL + '?' + new URLSearchParams({ action: 'ics', id: cita, t: tk }); }, 700); return; } } catch (x) { aviso(x.message); }
   }
   // Al volver de Yape el teléfono puede recargar la página: se retoma el pago donde estaba
   if (g && g.estado === 'RETENIDA' && Date.now() - g.desfase < g.expira + 3600000 && g.inicio > Date.now()) {
