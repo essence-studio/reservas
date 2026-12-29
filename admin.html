@@ -72,7 +72,7 @@
 const $ = id => document.getElementById(id);
 const SEDES = { miraflores: 'Miraflores', surco: 'Surco' }, SEM = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'], SEMT = { lun: 'Lun', mar: 'Mar', mie: 'Mié', jue: 'Jue', vie: 'Vie', sab: 'Sáb', dom: 'Dom' };
 const TABS = [['reservas', 'Reservas'], ['disenos', 'Por aprobar'], ['equipo', 'Manicuristas'], ['servicios', 'Servicios'], ['horarios', 'Horarios'], ['bloqueos', 'Bloqueos'], ['adelanto', 'Adelanto'], ['clientas', 'Clientas'], ['salon', 'Salón']];
-let D = null, tab = location.hash === '#disenos' ? 'disenos' : 'reservas', pendientes = 0, sesion = ''; try { sesion = localStorage.getItem('essence_admin') || ''; } catch (e) {}
+let D = null, tab = location.hash === '#disenos' ? 'disenos' : location.hash === '#equipo' ? 'equipo' : 'reservas', pendientes = 0, sesion = ''; try { sesion = localStorage.getItem('essence_admin') || ''; } catch (e) {}
 const si = v => /^si$/i.test(v);
 
 function el(tag, props, ...h) {
@@ -213,11 +213,27 @@ VISTAS.disenos = () => {
 VISTAS.equipo = () => {
   const ab = {}; D.manicuristas.forEach(m => { const a = m.nombre.slice(0, 3).toLowerCase(); (ab[a] = ab[a] || []).push(m.nombre); });
   const rep = Object.values(ab).filter(x => x.length > 1);
-  return [el('h1', {}, 'Manicuristas'), el('p', { class: 'sub' }, 'Registra a todas, también a las que no se reservan en línea (déjalas inactivas).'),
+  return [el('h1', {}, 'Manicuristas'), domingos(), el('p', { class: 'sub' }, 'Registra a todas, también a las que no se reservan en línea (déjalas inactivas).'),
     rep.map(x => el('div', { class: 'motivo' }, x.join(' y ') + ' comparten las 3 primeras letras. En el calendario no se distinguen: una cita de una bloquea a ambas. Cambia cómo escribes uno de los nombres, también en la app interna.')),
-    lista(D.manicuristas.map(m => el('button', { class: 'fila', on: () => fMan(m) }, m.foto && el('img', { src: m.foto, alt: '', style: 'width:46px;height:46px;border-radius:50%;flex:none' }), el('div', {}, el('b', {}, '[' + m.nombre.slice(0, 3) + '] ' + m.nombre), el('small', {}, (m.sedes ? m.sedes.split(',').map(s => SEDES[s]).join(' y ') : 'Sin sede') + ' · ' + (SEM.filter(d => m[d]).map(d => SEMT[d]).join(', ') || 'sin días'))), el('span', { class: 'chip ' + (si(m.activa) ? 'ok' : '') }, si(m.activa) ? 'Activa' : 'Inactiva'), m.hace && el('span', { class: 'chip r' }, m.hace === 'todo' ? 'Todo' : 'Cabello'))), 'Agrega a tu primera manicurista o impórtalas desde Salón.'),
+    lista(D.manicuristas.map(m => el('button', { class: 'fila', on: () => fMan(m) }, m.foto && el('img', { src: m.foto, alt: '', style: 'width:46px;height:46px;border-radius:50%;flex:none' }), el('div', {}, el('b', {}, '[' + m.nombre.slice(0, 3) + '] ' + m.nombre), el('small', {}, (m.sedes ? m.sedes.split(',').map(s => SEDES[s]).join(' y ') : 'Sin sede') + ' · ' + (SEM.filter(d => m[d]).map(d => SEMT[d]).join(', ') || 'sin días'))), el('span', { class: 'chip ' + (si(m.activa) ? 'ok' : '') }, si(m.activa) ? 'Activa' : 'Inactiva'), m.hace && m.hace !== 'apoyo' && el('span', { class: 'chip r' }, m.hace === 'todo' ? 'Todo' : 'Cabello'))), 'Agrega a tu primera manicurista o impórtalas desde Salón.'),
     el('button', { class: 'btn', on: () => fMan({ activa: 'SI', sedes: 'miraflores', nombre: '' }) }, 'Agregar manicurista')];
 };
+/** Quiénes vienen cada domingo a Miraflores: las fijas ya están; Mari toca a las otras y se guarda solo */
+const lima0 = n => new Date(Date.now() - 5 * 36e5 + n * 864e5), iso = d => d.toISOString().slice(0, 10);
+function domingos() {
+  const van = Number(D.config.domingo_van) || 0, act = D.manicuristas.filter(m => si(m.activa)), fijas = act.filter(m => m.dom && m.sedes.includes('miraflores')), otras = act.filter(m => !m.dom && m.hace !== 'cabello'), manos = fijas.filter(m => m.hace !== 'cabello').length;
+  const f0 = (7 - lima0(0).getUTCDay()) % 7, cerrado = f => (D.bloqueos || []).some(b => !b.manicurista && !b.dias && !b.hora_ini && (!b.sede || b.sede === 'miraflores') && b.desde <= f && (!b.hasta || b.hasta >= f));
+  const uno = n => {
+    const d = lima0(f0 + n * 7), f = iso(d), t = (D.turnos || []).find(x => x.fecha === f && x.sede === 'miraflores') || {}, el_ = new Set((t.quienes || '').split(',').filter(Boolean)), nota = el('small', { class: 'sub', style: 'margin:0' }), tit = 'Domingo ' + d.getUTCDate() + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][d.getUTCMonth()];
+    if (cerrado(f)) return el('div', { style: 'padding:12px 0;border-top:1px solid #0001' }, el('b', {}, tit), ' ', el('small', { class: 'sub' }, 'cerrado'));
+    const pintarN = () => { const k = manos + el_.size; nota.textContent = !el_.size ? 'Falta elegir. Mientras tanto se reciben hasta ' + van + ' a la vez, con “Cualquiera”.' : k < van ? 'Van ' + k + ' manicuristas, normalmente son ' + van + '.' : 'Listo: van ' + k + ' manicuristas.'; };
+    let cola = Promise.resolve();
+    const chips = otras.map(m => { const b = el('button', { type: 'button', class: 'chip', style: 'min-height:44px;padding:6px 14px', on: () => { el_.has(m.id) ? el_.delete(m.id) : el_.add(m.id); ver(); const l = [...el_]; cola = cola.then(() => adm('turno', { fecha: f, sede: 'miraflores', quienes: l })).then(() => { D.turnos = (D.turnos || []).filter(x => x !== t); t.fecha = f; t.sede = 'miraflores'; t.quienes = l.join(','); D.turnos.push(t); aviso('Guardado'); }).catch(e => aviso(e.message)); } }, m.nombre); const ver = () => { const s = el_.has(m.id); b.className = 'chip ' + (s ? 'ok' : ''); b.style.opacity = s ? '1' : '.6'; b.setAttribute('aria-pressed', String(s)); pintarN(); }; ver(); return b; });
+    pintarN();
+    return el('div', { style: 'padding:12px 0;border-top:1px solid #0001' }, el('b', { style: 'display:block' }, tit), nota, el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px' }, fijas.map(m => el('span', { class: 'chip r', style: 'min-height:44px;padding:6px 14px;display:inline-flex;align-items:center' }, m.nombre + ' · fija')), chips));
+  };
+  return el('div', { class: 'carta', style: 'margin-bottom:18px' }, el('b', { style: 'font-size:18px' }, '¿Quiénes vienen el domingo?'), el('p', { class: 'sub', style: 'margin:2px 0 10px' }, 'Miraflores. Toca a las que van; se guarda solo.'), [0, 1, 2, 3].map(uno));
+}
 function fMan(m) {
   const s = m.sedes.split(',');
   let foto = m.foto || '';
@@ -230,7 +246,7 @@ function fMan(m) {
     i.src = URL.createObjectURL(f); ev.target.value = '';
   } })), quitarF);
   pintarF();
-  hoja(m.id ? m.nombre : 'Nueva manicurista', [cajaFoto, campo('Nombre (igual que en la app interna)', { name: 'nombre', value: m.nombre }), interruptor('Miraflores', '', 's_miraflores', s.includes('miraflores')), interruptor('Surco', '', 's_surco', s.includes('surco')), selec('Qué hace', 'hace', [['', 'Uñas y demás. Cabello solo si Mari la elige'], ['cabello', 'Solo cabello y maquillaje'], ['todo', 'Todo, también cabello']], m.hace || ''), interruptor('Activa', 'Recibe reservas de la web', 'activa', si(m.activa)), el('h2', { style: 'font-size:16px;margin:16px 0 4px' }, 'Días y horas'), semana(m, 'd_', true)],
+  hoja(m.id ? m.nombre : 'Nueva manicurista', [cajaFoto, campo('Nombre (igual que en la app interna)', { name: 'nombre', value: m.nombre }), interruptor('Miraflores', '', 's_miraflores', s.includes('miraflores')), interruptor('Surco', '', 's_surco', s.includes('surco')), selec('Qué hace', 'hace', [['', 'Uñas y demás. Cabello solo si Mari la elige'], ['cabello', 'Solo cabello y maquillaje (primera opción)'], ['todo', 'Todo: cabello como segunda opción'], ['apoyo', 'Uñas primero; cabello si las otras no pueden']], m.hace || ''), interruptor('Activa', 'Recibe reservas de la web', 'activa', si(m.activa)), el('h2', { style: 'font-size:16px;margin:16px 0 4px' }, 'Días y horas'), semana(m, 'd_', true)],
     f => { const sedes = Object.keys(SEDES).filter(x => f.elements['s_' + x].checked).join(','); if (!sedes && v(f, 'activa') === 'SI') throw new Error('Elige al menos una sede.'); return item('Manicuristas', Object.assign({ id: m.id, foto, nombre: v(f, 'nombre'), activa: v(f, 'activa'), hace: v(f, 'hace'), sedes }, leerSemana(f, 'd_'))); }, quitar('Manicuristas', m.id));
 }
 
@@ -268,7 +284,7 @@ VISTAS.servicios = () => verSedes ? vistaSedes() : [el('h1', {}, 'Servicios'), e
   D.servicios.some(esNivel)
     ? [el('h2', {}, 'Niveles de diseño'), el('p', { class: 'sub' }, 'Suman tiempo y precio a los servicios de uñas.'), lista(D.servicios.filter(esNivel).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)).map(s => el('button', { class: 'fila', on: () => fServ(s) }, el('div', {}, el('b', {}, s.nombre), el('small', {}, '+' + s.duracion + ' min · ' + (s.precio ? '+S/ ' + s.precio : 'precio por confirmar'))), el('span', { class: 'chip ' + (si(s.visible) ? 'ok' : '') }, si(s.visible) ? 'Visible' : 'Oculto'))), ''), el('h2', {}, 'Todos los servicios')]
     : null,
-  lista(D.servicios.filter(s => !esNivel(s)).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)).map(s => el('button', { class: 'fila', on: () => fServ(s) }, el('div', {}, el('b', {}, s.nombre), el('small', {}, s.duracion + ' min · ' + (s.precio ? 'S/ ' + s.precio : 'sin precio') + (s.categoria ? ' · ' + s.categoria : ''))), si(s.solo_nuevas) && el('span', { class: 'chip r' }, 'Nuevas'), soloSede(s) && el('span', { class: 'chip r' }, 'Solo ' + SEDES[soloSede(s)]), el('span', { class: 'chip ' + (si(s.visible) ? 'ok' : '') }, si(s.visible) ? 'Visible' : 'Oculto'))), 'Agrega tu primer servicio.'),
+  lista(D.servicios.filter(s => !esNivel(s)).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)).map(s => el('button', { class: 'fila', on: () => fServ(s) }, el('div', {}, el('b', {}, s.nombre), el('small', {}, s.duracion + ' min · ' + (s.precio ? 'S/ ' + s.precio : 'sin precio') + (s.categoria ? ' · ' + s.categoria : ''))), si(s.solo_nuevas) && el('span', { class: 'chip r' }, 'Nuevas'), /^antig/i.test(s.solo_nuevas || '') && el('span', { class: 'chip r' }, 'Antiguas'), soloSede(s) && el('span', { class: 'chip r' }, 'Solo ' + SEDES[soloSede(s)]), el('span', { class: 'chip ' + (si(s.visible) ? 'ok' : '') }, si(s.visible) ? 'Visible' : 'Oculto'))), 'Agrega tu primer servicio.'),
   el('button', { class: 'btn', on: () => fServ({ visible: 'SI', duracion: 60 }) }, 'Agregar servicio')];
 
 function fServ(s) {
@@ -282,10 +298,11 @@ function fServ(s) {
 function formulario(hijos, guardar) { const b = el('button', { class: 'btn', style: 'width:100%' }, 'Guardar cambios'); return el('form', { noValidate: true, onsubmit: async ev => { ev.preventDefault(); if (await con(b, () => guardar(ev.target)) === true) aviso('Guardado'); } }, hijos, b); }
 const cfgForm = (f, ks) => { const valores = {}; ks.forEach(k => { valores[k] = v(f, k); }); return adm('config', { valores }); };
 VISTAS.horarios = () => {
-  const c = D.config, ks = ['intervalo', 'anticipacion_h', 'dias_max', 'dias_max_cabello', 'lista_espera'];
+  const c = D.config, ks = ['intervalo', 'anticipacion_h', 'dias_max', 'dias_max_cabello', 'lista_espera', 'domingo_van'];
   return [el('h1', {}, 'Horarios'), el('p', { class: 'sub' }, 'Desde qué hora se atiende y a qué hora debe terminar la última cita de cada sede.'), formulario([
     Object.keys(SEDES).map(s => el('div', { class: 'carta' }, el('b', {}, SEDES[s]), semana(D.horarios.find(h => h.sede === s) || {}, s + '_'))),
     el('div', { class: 'carta' }, campo('Intervalo entre turnos (min)', { name: 'intervalo', type: 'number', min: 5, step: 5, value: c.intervalo }), campo('Anticipación mínima (horas)', { name: 'anticipacion_h', type: 'number', min: 0, step: 'any', value: c.anticipacion_h }), campo('Días hacia adelante (máximo 59)', { name: 'dias_max', type: 'number', min: 1, max: 59, value: c.dias_max }), campo('Días hacia adelante para cabello', { name: 'dias_max_cabello', type: 'number', min: 1, max: 59, value: c.dias_max_cabello })),
+    el('div', { class: 'carta' }, campo('Manicuristas los domingos en Miraflores (sin contar cabello)', { name: 'domingo_van', type: 'number', min: 0, max: 12, value: c.domingo_van })),
     el('div', { class: 'carta' }, interruptor('Lista de espera', 'Si un día está lleno, la clienta pide que le avisen. Al liberarse, Mora le escribe y a ti te llega un aviso', 'lista_espera', si(c.lista_espera)))],
     f => adm('horarios', { horarios: Object.keys(SEDES).map(s => Object.assign({ sede: s }, leerSemana(f, s + '_'))) }).then(() => cfgForm(f, ks)).then(recargar))];
 };
@@ -295,10 +312,18 @@ const nomMan = id => (D.manicuristas.find(m => m.id === id) || {}).nombre || 'To
 const corta = f => f ? f.split('-').reverse().slice(0, 2).join('/') : '';
 VISTAS.bloqueos = () => {
   const hoy = new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10);
-  return [el('h1', {}, 'Bloqueos'), el('p', { class: 'sub' }, 'Feriados, almuerzos y vacaciones.'),
+  const esp = (D.turnos || []).filter(t => t.abre).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  return [el('h1', {}, 'Días especiales'), el('p', { class: 'sub' }, 'Un día con otro horario, como el 24 o el 31. La última cita termina a la hora de cierre.'),
+    lista(esp.map(t => el('button', { class: 'fila', on: () => fEsp(t) }, el('div', {}, el('b', {}, corta(t.fecha) + (t.motivo ? ' · ' + t.motivo : '')), el('small', {}, SEDES[t.sede] + ' · ' + h12(t.abre) + ' a ' + h12(t.cierra))))), 'No hay días especiales.'), el('button', { class: 'btn dos', on: () => fEsp({ abre: '10:00', cierra: '17:00' }) }, 'Agregar día especial'),
+    el('h1', { style: 'margin-top:28px' }, 'Bloqueos'), el('p', { class: 'sub' }, 'Feriados, almuerzos y vacaciones.'),
     lista(D.bloqueos.filter(b => !b.hasta || b.hasta >= hoy).map(b => el('button', { class: 'fila', on: () => fBloq(b) }, el('div', {}, el('b', {}, b.motivo || 'Bloqueo'), el('small', {}, (b.hasta === b.desde ? corta(b.desde) : 'Del ' + corta(b.desde) + (b.hasta ? ' al ' + corta(b.hasta) : ' en adelante')) + ' · ' + (b.hora_ini ? b.hora_ini + ' a ' + b.hora_fin : 'todo el día') + (b.dias ? ' · ' + b.dias.split(',').map(d => SEMT[d]).join(', ') : '')), el('small', {}, (b.sede ? SEDES[b.sede] : 'Ambas sedes') + ' · ' + nomMan(b.manicurista))))), 'No hay bloqueos.'),
     el('button', { class: 'btn', on: () => fBloq({ desde: hoy, hasta: hoy }) }, 'Agregar bloqueo')];
 };
+function fEsp(t) {
+  hoja(t.id ? 'Día especial' : 'Nuevo día especial', [campo('Fecha', { name: 'fecha', type: 'date', value: t.fecha || '', disabled: !!t.id }), !t.id && selec('Sede', 'sede', [['', 'Ambas sedes'], ...Object.entries(SEDES)], ''), el('div', { class: 'dos-col' }, campo('Abre', { name: 'abre', type: 'time', value: t.abre }), campo('Cierra', { name: 'cierra', type: 'time', value: t.cierra })), campo('Motivo', { name: 'motivo', value: t.motivo || '', placeholder: 'Fin de año' })],
+    async f => { const s = t.id ? t.sede : v(f, 'sede'); if (!v(f, 'abre') || !v(f, 'cierra')) throw new Error('Pon a qué hora abre y cierra.'); for (const k of s ? [s] : Object.keys(SEDES)) await adm('turno', { fecha: t.fecha || v(f, 'fecha'), sede: k, abre: v(f, 'abre'), cierra: v(f, 'cierra'), motivo: v(f, 'motivo') }); await recargar(); },
+    t.id ? () => adm('turno', { fecha: t.fecha, sede: t.sede, abre: '', cierra: '' }).then(recargar) : null);
+}
 function fBloq(b) {
   const ds = (b.dias || '').split(',');
   hoja(b.id ? 'Editar bloqueo' : 'Nuevo bloqueo', [campo('Motivo', { name: 'motivo', value: b.motivo || '', placeholder: 'Almuerzo, feriado, vacaciones…' }), selec('Sede', 'sede', [['', 'Ambas sedes'], ...Object.entries(SEDES)], b.sede || ''), selec('Manicurista', 'manicurista', [['', 'Todas'], ...D.manicuristas.map(m => [m.id, m.nombre])], b.manicurista || ''),
