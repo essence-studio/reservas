@@ -201,9 +201,9 @@ async function api(action, datos, post, ms) {
     try { return await llamar(action, datos, post, ms); }
     catch (err) {
       const lleno = err.codigo === 'OCUPADO_SRV', red = err.codigo === 'RED' && action !== 'pagar' && Date.now() - t0 < 15000;
-      if (n >= (lleno ? 3 : 2) || !(lleno || red)) throw err;
+      if (n >= (lleno ? 6 : 2) || !(lleno || red)) throw err;
       if (lleno) aviso('Hay varias reservas a la vez. Seguimos intentando, no cierres.');
-      await pausa(1000 * (n + 1) + Math.random() * 1500);
+      await pausa(lleno ? 1500 + Math.random() * 2500 * (n + 1) : 1000 * (n + 1) + Math.random() * 1500);
     }
   }
 }
@@ -574,13 +574,13 @@ PANTALLAS.amiga = () => conDatos(() => cfgLista, 'Un momento', () => {
   const a = e.amiga, l = cfg.servicios.filter(s => !s.nivel && !s.desde && deSede(s) && s.duracion >= 15), cats = [...new Set(l.map(s => s.categoria || 'Otros'))], marcas = [];
   a.sel = a.sel.filter(id => l.some(s => s.id === id));
   const err = el('p', { class: 'error', role: 'alert' }), n1 = el('b'), n2 = el('small'), barra = el('div', { class: 'cuenta-sel', role: 'status' }, el('div', {}, n1, n2), el('button', { class: 'btn', on: () => seguir() }, 'Continuar'));
-  const nom = el('input', { type: 'text', value: a.nombre, placeholder: 'Cómo se llama', autocapitalize: 'words', maxLength: 50 }), con = el('input', { type: 'text', value: a.contacto, placeholder: '@usuario o 987 654 321', autocapitalize: 'none', maxLength: 40 });
-  nom.addEventListener('input', () => { a.nombre = nom.value.trim(); }); con.addEventListener('input', () => { a.contacto = con.value.trim(); });
-  const pack = () => a.sel.some(id => l.find(s => s.id === id).solo_nuevas), pideCon = el('label', {}, 'Su Instagram o celular', con, el('small', { style: 'display:block;margin-top:6px;color:var(--suave);font-weight:400' }, 'El pack es solo para primera visita. Con esto lo comprobamos.'));
+  const nom = el('input', { type: 'text', value: a.nombre, placeholder: 'Cómo se llama', autocapitalize: 'words', maxLength: 50 }), con = el('input', { type: 'text', value: a.contacto, inputMode: 'tel', autocomplete: 'off', placeholder: '987 654 321', maxLength: 16 });
+  nom.addEventListener('input', () => { a.nombre = nom.value.trim(); err.textContent = ''; }); con.addEventListener('input', () => { a.contacto = con.value.trim(); err.textContent = ''; });
+  const pack = () => a.sel.some(id => l.find(s => s.id === id).solo_nuevas), pideCon = el('label', {}, 'Su celular', con, el('small', { style: 'display:block;margin-top:6px;color:var(--suave);font-weight:400' }, 'El pack es solo para su primera visita. Si ya vino antes, en el salón se le cobra el precio regular.'));
   const ver = () => { const t = deAmiga(); marcas.forEach(([id, b]) => b.setAttribute('aria-checked', String(a.sel.includes(id)))); barra.hidden = !t; pideCon.hidden = !pack(); if (t) { n1.textContent = (a.nombre.split(' ')[0] || 'Tu amiga') + (t.precio ? ' · ' + soles(t.precio) : ''); n2.textContent = dura(t.duracion) + ' · ' + t.nombre; } };
   const seguir = () => {
     if (a.nombre.length < 2) { err.textContent = 'Escribe el nombre de tu amiga.'; nom.focus(); return nom.scrollIntoView({ block: 'center' }); }
-    if (pack() && !a.contacto) { err.textContent = 'Falta su Instagram o celular para el pack de primera visita.'; con.focus(); return con.scrollIntoView({ block: 'center' }); }
+    if (pack() && !/^(\+?51)?9\d{8}$/.test(a.contacto.replace(/[\s-]/g, ''))) { err.textContent = 'Escribe el celular de tu amiga, 9 dígitos.'; con.focus(); return con.scrollIntoView({ block: 'center' }); }
     err.textContent = ''; e.fecha = ''; e.hora = null; pedirDispo(true); sigue();
   };
   const fila = s => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true', style: 'flex:none' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>'));
@@ -696,6 +696,7 @@ PANTALLAS.pago = () => {
     try { imagen = await comprimir(f); subir.classList.add('lista'); subir.replaceChildren(archivo, el('img', { src: imagen, alt: 'Tu captura' }), el('span', {}, el('b', {}, 'Captura lista'), el('small', {}, 'Toca para cambiarla'))); b.disabled = false; b.textContent = 'Agendar mi cita'; }
     catch (x) { imagen = null; b.disabled = true; vacio(); $('err').textContent = 'No pudimos abrir esa imagen. Prueba con otra captura.'; }
   };
+  let insistio = false;
   b.onclick = async () => {
     ocupado(b, 'Validando tu pago'); archivo.disabled = true; $('atras').disabled = true; $('err').textContent = '';
     try {
@@ -705,7 +706,8 @@ PANTALLAS.pago = () => {
       ir('fin');
     } catch (err) {
       // Pudo llegar aunque se cortara la conexión: se consulta antes de pedir otra vez
-      try { const j = await api('estado', { id: r.id, token: r.token }, true); if (j.reserva.estado !== 'RETENIDA' && j.reserva.estado !== 'EXPIRADA') { guardar(j.reserva); return ir('fin'); } } catch (x) {}
+      try { const j = await api('estado', { id: r.id, token: r.token }, true); if (j.reserva.estado !== 'RETENIDA' && j.reserva.estado !== 'EXPIRADA') { guardar(j.reserva); return ir('fin'); }
+        if (err.codigo === 'RED' && !insistio) { insistio = true; await pausa(1500 + Math.random() * 2000); libre(b); return await b.onclick(); } } catch (x) {}
       libre(b); archivo.disabled = false; if ($('err')) $('err').textContent = err.message;
     } finally { $('atras').disabled = false; }
   };
@@ -752,7 +754,7 @@ PANTALLAS.fin = () => {
     el('div', { class: 'ficha' },
       el('div', {}, el('span', {}, r.sin_lugar ? 'Pediste' : 'Cuándo'), el('b', {}, may(diaTxt(t.fecha)) + ', ' + hora(t.min))),
       el('div', {}, el('span', {}, 'Dónde'), el('b', {}, 'Essence ' + nombreSede(r.sede), ...(dir(r.sede) ? [el('br'), dir(r.sede)] : []))),
-      ...(r.partes ? r.partes.map(x => el('div', {}, el('span', {}, x.quien || (r.partes.filter(y => !y.quien).length > 1 ? hora(lima(x.inicio).min) : 'Tú')), el('b', {}, x.servicio, el('br'), hora(lima(x.inicio).min) + (x.manicurista !== 'Cualquiera' ? ' con ' + x.manicurista : '')))) : [
+      ...(r.partes ? r.partes.map(x => el('div', {}, el('span', {}, x.quien || (r.partes.filter(y => !y.quien).length > 1 ? hora(lima(x.inicio).min) : 'Tú')), el('b', {}, x.servicio, el('br'), hora(lima(x.inicio).min) + (x.manicurista !== 'Cualquiera' ? ' con ' + x.manicurista : '')))).concat((r.quitadas || []).map(x => el('div', {}, el('span', {}, 'Cancelado'), el('b', { style: 'text-decoration:line-through;opacity:.6' }, x)))) : [
       el('div', {}, el('span', {}, 'Servicio'), el('b', {}, r.servicio)),
       el('div', {}, el('span', {}, 'Manicurista'), el('b', {}, r.manicurista))]),
       r.pagado ? el('div', {}, el('span', {}, 'Adelanto'), el('b', {}, r.pagado === 'total' ? 'Pagado completo' : soles(r.pagado) + (r.precio > r.pagado ? ', te falta ' + soles(r.precio - r.pagado) : ''))) : null),
