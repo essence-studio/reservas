@@ -475,7 +475,7 @@ const icono = n => el('span', { class: 'ico', 'aria-hidden': 'true' }, svg('<svg
 
 PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 'Cargando servicios', () => {
   const aqui = s => deSede(s) && (!susSedes(s).length || susSedes(s).includes(e.sede));
-  const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva && aqui(s)), otros = cfg.servicios.filter(s => !s.nivel && aqui(s) && !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length || cotizado(s)));
+  const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva && aqui(s)), otros = cfg.servicios.filter(s => !s.nivel && aqui(s) && !s.solo_nuevas && !(s.solo_antiguas && e.nueva) && (!e.nueva || cfg.nuevas_ven_todo || !packs.length || cotizado(s)));
   const todos = [...packs, ...otros], palomita = () => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>')); m.style.flex = 'none'; return m; };
   separarDiseno();
   // Lo que pidió y no se hace en esta sede: se le avisa y, si cambia de sede, vuelve a salir marcado
@@ -516,7 +516,17 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     if (aprobado() && e.dis !== '') e.dis = 'mari';
     fijarServicio(); if (!pasos().includes('diseno')) pedirDispo(true); sigue();
   } }, 'Continuar'));
+  /** Si junta servicios que tienen promo, se le pone la promo: nunca paga de más */
+  const conPromo = () => {
+    const uno = (re, l) => l.find(s => re.test(s.nombre)), sel = e.sel.map(id => todos.find(s => s.id === id)).filter(Boolean), rub = uno(/^manicure rubber/i, sel), acr = uno(/^esculpidas en acr/i, sel), lif = uno(/^lifting/i, sel), lam = uno(/^laminado/i, sel);
+    if ((!rub && !acr) || (!lif && !lam)) return;
+    const dos = lif && lam, p = rub ? (e.nueva ? uno(dos ? /^pack premium/i : /^pack b[aá]sic/i, todos) : dos ? null : todos.find(s => s.solo_antiguas && (lif ? /^rubber \+ lifting/i : /^rubber \+ laminado/i).test(s.nombre))) : e.nueva && !dos ? uno(lif ? /^acr[ií]licas \+ lifting/i : /^acr[ií]licas \+ laminado/i, todos) : null;
+    if (!p) return;
+    const quita = [rub || acr, lif, lam].filter(Boolean).map(s => s.id);
+    e.sel = e.sel.filter(id => !quita.includes(id) && !(p.solo_nuevas && packs.some(x => x.id === id))).concat(p.id); aviso('Te pusimos la promo: ' + p.nombre + ', ' + soles(p.precio));
+  };
   const refrescarSel = () => {
+    conPromo();
     if (aprobado() && e.dis === null) e.dis = 'mari';
     const c = conDiseno();
     filas.forEach(([id, b]) => b.setAttribute('aria-checked', String(e.sel.includes(id))));
