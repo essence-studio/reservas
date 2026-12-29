@@ -323,7 +323,7 @@ function pedirDispo(forzar) {
   const dis = disId(), pelo = cabId(), am = paraApi(), k = e.sede + '|' + e.servicio.id + '|' + dis + '|' + pelo + '|' + (am.amiga ? am.amiga.servicio + am.orden : '');
   if (!forzar && dispo && dispoClave === k && Date.now() - dispo.t < 90000) return dispo;
   dispoClave = k;
-  dispo = api('disponibilidad', Object.assign({ sede: e.sede, servicio: e.sel.join(',') }, dis ? { diseno: dis } : {}, pelo ? { cabello: pelo } : {}, am), !!am.amiga).then(r => r.libres);
+  dispo = api('disponibilidad', Object.assign({ sede: e.sede, servicio: e.sel.join(',') }, dis ? { diseno: dis } : {}, pelo ? { cabello: pelo } : {}, am), !!am.amiga).then(r => { llenos = r.llenos || []; return r.libres; });
   dispo.t = Date.now();
   dispo.catch(() => { if (dispoClave === k) dispo = null; });
   return dispo;
@@ -562,8 +562,8 @@ PANTALLAS.diseno = () => conDatos(() => reconocer(), 'Un momento', () => {
     !espera && i && el('a', { class: 'btn', href: 'https://ig.me/m/' + encodeURIComponent(i), rel: 'noopener' }, 'Enviar foto por Instagram'));
   return [el('h1', {}, '¿Qué diseño quieres?'), el('p', { class: 'bajada' }, 'Así te guardamos el tiempo que necesitas.'),
     d && !d.basico && op(DIB.otro, may(d.nombre), 'Aprobado por Mari', '+' + dura(d.minutos) + (d.precio ? ' · +' + soles(d.precio) : ''), ya('mari')),
-    op(DIB.basico, 'Básico', 'Un color, francesa, ojo de gato, perlado o aurora', 'Incluido', ya('')),
-    !espera && op(DIB.otro, d ? 'Otro diseño' : 'Con diseño', 'Dibujos, flores, piedras, 3D, personajes', '', () => { pide.hidden = false; setTimeout(() => pide.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60); }), pide];
+    op(DIB.basico, 'Básico', 'Un color, francesa simple, ojo de gato, perlado, aurora o puntitos', 'Incluido', ya('')),
+    !espera && op(DIB.otro, d ? 'Otro diseño' : 'Con diseño', 'Francesa de color, dibujos, flores, piedras, 3D', '', () => { pide.hidden = false; setTimeout(() => pide.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60); }), pide];
 });
 
 function solaOCon() {
@@ -603,20 +603,41 @@ PANTALLAS.manicurista = () => {
     m && fotos[m.id] ? el('img', { src: fotos[m.id], alt: '', style: 'width:64px;height:64px;border-radius:50%;flex:none;object-fit:cover' }) : el('span', { class: 'inicial', 'aria-hidden': 'true', style: 'width:64px;height:64px;font-size:22px' }, m ? m.nombre.charAt(0).toUpperCase() : '✦'), el('div', { class: 'cuerpo' }, el('b', {}, m ? m.nombre : 'Cualquiera'), sub && el('small', {}, sub)));
   return [el('h1', {}, '¿Con quién?'), el('p', { class: 'bajada' }, 'Si te da igual, verás más horarios.'), op(null, 'La primera disponible'), mansSede().map(m => op(m))];
 };
+let llenos = [];
 const libres = d => d[e.man ? e.man.id : ''] || {};
+/** El cabello se agenda con más días de anticipación */
+const topeDias = () => (e.sel.some(id => (cfg.servicios.find(s => s.id === id) || {}).lejos) && cfg.dias_max_cabello) || cfg.dias_max;
+/** Un día que se trabaja pero está lleno: puede pedir que le avisemos si se libera */
+const anotados = {};
+function listaEspera() {
+  const l = llenos.slice(0, 8);
+  if (!cfg.lista_espera || e.amiga || !l.length || !(e.ig || e.telefono)) return null;
+  const est = el('p', { class: 'bajada', role: 'status', style: 'margin:10px 0 0' }, e.ig ? 'Toca el día y, si se libera, te escribimos por Instagram.' : 'Toca el día y, si se libera, te escribimos.');
+  const pide = f => async ev => {
+    const b = ev.currentTarget, k = e.sede + f; if (anotados[k]) return;
+    b.disabled = true;
+    try {
+      const r = await api('esperar', Object.assign({ sede: e.sede, servicio: e.sel.join(','), fecha: f, ig: e.ig, telefono: e.telefono, nombre: e.nombre }, disId() ? { diseno: disId() } : {}, cabId() ? { cabello: cabId() } : {}), true);
+      if (r.hay) { dispo = null; est.textContent = 'Justo se liberó un espacio ese día. Ya puedes elegirlo.'; setTimeout(() => ir('fecha', true), 1200); return; }
+      anotados[k] = 1; b.classList.add('elegida'); b.disabled = false; est.textContent = 'Listo, si se libera el ' + diaTxt(f) + ' te escribimos.';
+    } catch (x) { b.disabled = false; est.textContent = x.message; }
+  };
+  return el('div', { class: 'lista-esp', style: 'margin-top:26px' }, el('h2', {}, '¿Quieres un día que está lleno?'), el('div', { class: 'horas' }, l.map(f => el('button', { class: 'num' + (anotados[e.sede + f] ? ' elegida' : ''), 'aria-label': 'Avisarme si se libera el ' + diaTxt(f), on: pide(f) }, corto(f)))), est);
+}
+const corto = f => ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'][deFecha(f).getUTCDay()] + ' ' + deFecha(f).getUTCDate();
 
 PANTALLAS.fecha = () => conDatos(() => pedirDispo(), 'Buscando días libres', d => {
   const l = libres(d), hoy = lima(Date.now()).fecha, con = Object.keys(l).filter(f => l[f].length).sort();
-  if (!con.length) return [el('h1', {}, 'Sin espacio por ahora'), juntasOSeguidas('fecha'), el('p', { class: 'bajada' }, e.amiga && !e.amiga.seguidas ? 'No hay dos manicuristas libres a la misma hora en estos días. Prueba una tras otra.' : e.man ? e.man.nombre + ' no tiene horarios libres en estos días.' : 'No quedan horarios libres en ' + nombreSede(e.sede) + ' en estos días.'),
+  if (!con.length) return [el('h1', {}, 'Sin espacio por ahora'), juntasOSeguidas('fecha'), el('p', { class: 'bajada' }, e.amiga && !e.amiga.seguidas ? 'No hay dos manicuristas libres a la misma hora en estos días. Prueba una tras otra.' : e.man ? e.man.nombre + ' no tiene horarios libres en estos días.' : 'No quedan horarios libres en ' + nombreSede(e.sede) + ' en estos días.'), listaEspera(),
     el('div', { class: 'pie' }, e.man && el('button', { class: 'btn', on: () => { e.man = null; ir('fecha'); } }, 'Ver con cualquiera'), (e.servicio.varios || disId() || e.amiga) && el('button', { class: 'btn dos', on: () => ir('servicio', true) }, 'Cambiar servicios (dura ' + dura(total().duracion) + ')'), el('button', { class: 'btn dos', on: () => ir('sede', true) }, 'Cambiar de sede'))];
   const g = el('div', { class: 'dias' }, ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map(x => el('span', { 'aria-hidden': 'true' }, x)));
   for (let i = 0; i < (deFecha(hoy).getUTCDay() + 6) % 7; i++) g.append(el('i'));
-  for (let i = 0; i <= cfg.dias_max; i++) {
+  for (let i = 0; i <= topeDias(); i++) {
     const f = new Date(+deFecha(hoy) + i * 864e5).toISOString().slice(0, 10), ok = con.includes(f);
     g.append(el('button', { disabled: !ok, class: 'num' + (e.fecha === f ? ' elegida' : ''), 'aria-label': diaTxt(f) + (ok ? '' : ', sin espacio'), on: ev => { if (e.fecha !== f) e.hora = null; e.fecha = f; elegir(ev.currentTarget, sigue); } }, String(deFecha(f).getUTCDate())));
   }
-  const fin = deFecha(new Date(+deFecha(hoy) + cfg.dias_max * 864e5).toISOString().slice(0, 10)), m1 = MESES[deFecha(hoy).getUTCMonth()], m2 = MESES[fin.getUTCMonth()];
-  return [el('h1', {}, '¿Qué día?'), juntasOSeguidas('fecha'), el('p', { class: 'bajada' }, 'Lo más pronto: ' + diaTxt(con[0]) + '.' + (soloCabello() && (cabello().con || {})[e.sede] ? ' Te atiende ' + cabello().con[e.sede] + '.' : '')), el('h2', {}, may(m1) + (m1 === m2 ? '' : ' y ' + m2)), g];
+  const fin = deFecha(new Date(+deFecha(hoy) + topeDias() * 864e5).toISOString().slice(0, 10)), m1 = MESES[deFecha(hoy).getUTCMonth()], m2 = MESES[fin.getUTCMonth()];
+  return [el('h1', {}, '¿Qué día?'), juntasOSeguidas('fecha'), el('p', { class: 'bajada' }, 'Lo más pronto: ' + diaTxt(con[0]) + '.' + (soloCabello() && (cabello().con || {})[e.sede] ? ' Te atiende ' + cabello().con[e.sede] + '.' : '')), el('h2', {}, may(m1) + (m1 === m2 ? '' : ' y ' + m2)), g, listaEspera()];
 });
 
 PANTALLAS.hora = () => conDatos(() => pedirDispo(), 'Buscando horarios', d => {
