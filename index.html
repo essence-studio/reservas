@@ -68,6 +68,7 @@
   .ico { flex:none; width:56px; height:56px; border-radius:16px; display:grid; place-items:center; background:var(--velo); color:var(--rosa-hondo); }
   .pack .ico { background:#fff; }
   .ico svg { width:36px; height:36px; }
+  .dosop { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin:0 0 22px; background:var(--velo); border-radius:99px; } .dosop button { min-height:44px; border-radius:99px; font-size:16px; font-weight:600; color:var(--rosa-hondo); } .dosop button[aria-checked=true] { background:#fff; box-shadow:0 1px 4px #99455826; }
   .grupo { margin-bottom:10px; background:var(--carta); border:1.5px solid var(--linea); border-radius:var(--radio); overflow:hidden; scroll-margin-top:10px; transition:border-color .2s; }
   .grupo > button { width:100%; display:flex; align-items:center; gap:14px; text-align:left; }
   .grupo > button:focus-visible, .grupo .serv:focus-visible { outline-offset:-3px; }
@@ -88,6 +89,7 @@
   .pedido span { flex:1; min-width:0; font-weight:600; line-height:1.3; } .pedido small { display:block; font-weight:400; font-size:14px; color:var(--suave); } .pedido button { flex:none; min-height:40px; padding:4px 14px; border-radius:99px; background:var(--velo); color:var(--rosa-hondo); font-size:15px; font-weight:600; }
   .pedido p { margin:0; padding:18px; color:var(--suave); }
   .cuenta-sel { position:sticky; bottom:0; z-index:3; margin:auto -20px calc(-28px - env(safe-area-inset-bottom)); padding:12px 20px calc(14px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:14px; background:#fff; border-top:1px solid var(--linea); box-shadow:0 -6px 20px #99455814; }
+  .cuenta-sel { flex-wrap:wrap; } .cuenta-sel .mas-pies { flex:1 0 100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .mas-pies span { flex:1 0 100%; font-size:15px; font-weight:600; } .mas-pies button { flex:1; white-space:nowrap; min-height:44px; padding:8px 12px; border-radius:99px; background:var(--velo); color:var(--rosa-hondo); font-size:15px; font-weight:600; }
   .cuenta-sel div { flex:1; min-width:0; } .cuenta-sel b { display:block; font-size:17px; } .cuenta-sel small { display:block; font-size:14px; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .cuenta-sel .btn { width:auto; min-height:52px; padding:10px 26px; }
   .reloj { position:sticky; top:8px; z-index:3; margin:4px 0 20px; padding:14px 18px 17px; border-radius:var(--radio); background:var(--rosa); color:#fff; display:flex; align-items:center; gap:14px; overflow:hidden; box-shadow:0 6px 18px #99455833; transition:background .3s; }
   .reloj div { flex:1; min-width:0; } .reloj b { display:block; font-size:18px; line-height:1.25; } .reloj small { display:block; margin-top:2px; font-size:15px; line-height:1.3; } .reloj strong { flex:none; font-size:44px; line-height:1; letter-spacing:-1.5px; font-weight:700; }
@@ -254,6 +256,8 @@ e.deMora = e.sel.length > 0;
 const sedeLink = String(link.get('sede') || '').toLowerCase(), sedeG = ls.get('sede');
 if (/^(miraflores|surco)$/.test(sedeLink)) ls.set('sede', { id: sedeLink, t: Date.now() });
 e.sedeMora = /^(miraflores|surco)$/.test(sedeLink) ? sedeLink : sedeG && Date.now() - sedeG.t < 7200000 ? sedeG.id : '';
+// Viene con una amiga (?p=2 si ya se lo dijo a Mora): cada una con sus servicios, a la misma hora o una después de la otra
+e.amiga = link.get('p') === '2' ? { nombre: '', contacto: '', sel: [], seguidas: false } : null;
 e.cab = null;                                                  // cabello: lo que cotizó Mari
 e.dis = null;                                                  // null = sin responder · '' = básico incluido · 'mari' = el que aprobó Mari
 let fotos = ls.get('fotos') || {};
@@ -268,6 +272,8 @@ let quien = Promise.resolve(), quienIg = '';
 /** Varios servicios como si fueran uno: se suman tiempo y precio */
 const precioTxt = s => (s.desde ? 'desde ' : '') + soles(s.precio);
 const cabello = () => (e.cab && e.cab.estado === 'LISTO' ? e.cab : null);
+const deSede = s => !(s.sedes || []).length || s.sedes.includes(e.sede);
+const susSedes = s => cotizado(s) && cabello().con ? Object.keys(cabello().con) : s.sedes || [];
 const cotizado = s => !!s.desde && !!cabello() && cabello().servicios.includes(s.id);
 const cabId = () => (cabello() && e.sel.some(id => cabello().servicios.includes(id)) ? cabello().id : '');
 /** Servicios con lo que puso Mari para el cabello: todo su precio y tiempo va en el primero */
@@ -292,6 +298,11 @@ function conDiseno() {
   if (!c || !d || d.basico || !disId()) return c;
   return Object.assign({}, c, { nombre: c.nombre + ' + ' + d.nombre, corto: c.corto || c.nombre, duracion: c.duracion + d.minutos, precio: c.precio ? Math.round((c.precio + d.precio) * 100) / 100 : 0 });
 }
+/** Lo de su amiga, sumado */
+const deAmiga = () => { const l = e.amiga ? e.amiga.sel.map(id => cfg.servicios.find(s => s.id === id)).filter(Boolean) : []; if (!l.length) return null; const suma = k => Math.round(l.reduce((t, s) => t + s[k], 0) * 100) / 100; return { nombre: l.map(s => s.nombre).join(' + '), duracion: suma('duracion'), precio: l.every(s => s.precio) ? suma('precio') : 0, adelanto: Math.max(...l.map(s => s.adelanto)) }; };
+/** La reserva completa: ella y, si viene, su amiga */
+const total = () => { const s = e.servicio, a = deAmiga(); return a ? { duracion: e.amiga.seguidas ? s.duracion + a.duracion : Math.max(s.duracion, a.duracion), precio: s.precio && a.precio ? Math.round((s.precio + a.precio) * 100) / 100 : 0, adelanto: s.adelanto + a.adelanto } : s; };
+const paraApi = () => e.amiga && e.amiga.sel.length ? { amiga: { nombre: e.amiga.nombre, contacto: e.amiga.contacto, servicio: e.amiga.sel.join(',') }, orden: e.amiga.seguidas ? 'seguidas' : 'juntas' } : {};
 function fijarServicio() {
   const c = conDiseno(), k = c && c.id + '|' + disId() + '|' + cabId();
   if (!c || e.clave !== k) { e.fecha = ''; e.hora = null; }
@@ -309,22 +320,23 @@ function reconocer() {
 }
 function noSoyYo() { Object.assign(e, { dm: null, cab: null, ig: '', nombre: '', telefono: '', nueva: false, vista: '' }); quienIg = ''; ls.set('yo', null); }
 function pedirDispo(forzar) {
-  const dis = disId(), pelo = cabId(), k = e.sede + '|' + e.servicio.id + '|' + dis + '|' + pelo;
+  const dis = disId(), pelo = cabId(), am = paraApi(), k = e.sede + '|' + e.servicio.id + '|' + dis + '|' + pelo + '|' + (am.amiga ? am.amiga.servicio + am.orden : '');
   if (!forzar && dispo && dispoClave === k && Date.now() - dispo.t < 90000) return dispo;
   dispoClave = k;
-  dispo = api('disponibilidad', Object.assign({ sede: e.sede, servicio: e.sel.join(',') }, dis ? { diseno: dis } : {}, pelo ? { cabello: pelo } : {})).then(r => r.libres);
+  dispo = api('disponibilidad', Object.assign({ sede: e.sede, servicio: e.sel.join(',') }, dis ? { diseno: dis } : {}, pelo ? { cabello: pelo } : {}, am), !!am.amiga).then(r => r.libres);
   dispo.t = Date.now();
   dispo.catch(() => { if (dispoClave === k) dispo = null; });
   return dispo;
 }
-const mansSede = () => cfg.manicuristas.filter(m => m.sedes.includes(e.sede));
+const mansSede = () => cfg.manicuristas.filter(m => m.sedes.includes(e.sede) && m.hace !== 'cabello');
+const soloCabello = () => !!cabId() && e.sel.every(id => cabello().servicios.includes(id));                       // ya sabe quién la atiende: lo decidió Mari
 const nombreSede = id => (cfg.sedes.find(s => s.id === id) || {}).nombre || id;
 
 // ============ NAVEGACIÓN ============
-const ORDEN = ['sede', 'instagram', 'servicio', 'diseno', 'manicurista', 'fecha', 'hora', 'datos', 'pago', 'fin'];
+const ORDEN = ['sede', 'instagram', 'servicio', 'diseno', 'amiga', 'manicurista', 'fecha', 'hora', 'datos', 'pago', 'fin'];
 const PANTALLAS = {};
 function pasos() {
-  return ORDEN.filter(p => !(p === 'instagram' && e.paso !== 'instagram' && (e.sinIg || igOk(e.ig))) && !(p === 'diseno' && (!pideDiseno() || (e.paso !== 'diseno' && aprobado() && e.dis !== ''))) && !(p === 'manicurista' && e.sede && cfg.manicuristas.length && mansSede().length < 2) && !(p === 'pago' && e.servicio && !e.servicio.adelanto && !(e.reserva && e.reserva.adelanto)));
+  return ORDEN.filter(p => !(p === 'instagram' && e.paso !== 'instagram' && (e.sinIg || igOk(e.ig))) && !(p === 'diseno' && (!pideDiseno() || (e.paso !== 'diseno' && aprobado() && e.dis !== ''))) && !(p === 'amiga' && !e.amiga) && !(p === 'manicurista' && ((e.sede && cfg.manicuristas.length && mansSede().length < 2) || soloCabello())) && !(p === 'pago' && e.servicio && !total().adelanto && !(e.reserva && e.reserva.adelanto)));
 }
 function ir(paso, vuelve) {
   clearInterval(reloj); clearInterval(sondeo);
@@ -362,6 +374,7 @@ function pintarResumen() {
   if (e.sede) c.push([nombreSede(e.sede), 'sede']);
   if (e.servicio && i('servicio')) c.push([e.servicio.corto || e.servicio.nombre, 'servicio']);
   if (e.servicio && i('diseno') && pideDiseno()) c.push([e.dis === 'mari' && aprobado() ? e.dm.nombre : 'Diseño básico', 'diseno']);
+  if (e.amiga && e.amiga.sel.length && i('amiga')) c.push(['Con ' + (e.amiga.nombre.split(' ')[0] || 'tu amiga'), 'amiga']);
   if (e.man && i('manicurista')) c.push([e.man.nombre, 'manicurista']);
   if (e.fecha && i('fecha')) c.push([diaCorto(e.fecha), 'fecha']);
   if (e.hora != null && i('hora')) c.push([hora(e.hora), 'hora']);
@@ -461,14 +474,14 @@ const ICONOS = {
 const icono = n => el('span', { class: 'ico', 'aria-hidden': 'true' }, svg('<svg viewBox="0 0 48 48">' + ICONOS[n] + '</svg>'));
 
 PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 'Cargando servicios', () => {
-  const aqui = s => !(s.sedes || []).length || s.sedes.includes(e.sede);
+  const aqui = s => deSede(s) && (!susSedes(s).length || susSedes(s).includes(e.sede));
   const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva && aqui(s)), otros = cfg.servicios.filter(s => !s.nivel && aqui(s) && !s.solo_nuevas && (!e.nueva || cfg.nuevas_ven_todo || !packs.length || cotizado(s)));
   const todos = [...packs, ...otros], palomita = () => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>')); m.style.flex = 'none'; return m; };
   separarDiseno();
   // Lo que pidió y no se hace en esta sede: se le avisa y, si cambia de sede, vuelve a salir marcado
   const quiere = [...new Set(e.sel.concat(e.fuera || []))].map(id => cfg.servicios.find(s => s.id === id)).filter(Boolean);
   e.sel = quiere.filter(aqui).map(s => s.id); e.fuera = quiere.filter(s => !aqui(s)).map(s => s.id);
-  const otraSede = quiere.filter(s => !aqui(s) && (!s.solo_nuevas || e.nueva)), destino = (cfg.sedes.find(x => x.id !== e.sede && otraSede.every(s => s.sedes.includes(x.id))) || {}).id;
+  const otraSede = quiere.filter(s => !aqui(s) && (!s.solo_nuevas || e.nueva)), destino = (cfg.sedes.find(x => x.id !== e.sede && otraSede.every(s => susSedes(s).includes(x.id))) || {}).id;
   const nota = otraSede.length ? el('div', { class: 'guia', style: 'margin-bottom:18px', role: 'status' }, el('b', {}, otraSede.map(s => s.nombre).join(' y ') + (otraSede.length > 1 ? ' no se hacen en ' : ' no se hace en ') + nombreSede(e.sede)),
     destino ? 'Lo hacemos en ' + nombreSede(destino) + '.' : 'Elige otra sede.', destino && el('button', { class: 'btn', on: () => { e.deMora = e.deMora || !!e.eraMora; irSede(destino, true); } }, 'Cambiar a ' + nombreSede(destino))) : null;
   // Cabello: primero Mari pone precio y tiempo. Lo que aprobó se marca o se quita junto.
@@ -495,7 +508,10 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
   const op = s => casilla(s, 'op pack', icono('Packs'),
     el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.descripcion && el('small', {}, s.descripcion), el('small', {}, dura(s.duracion) + (s.precio ? ' · ' + precioTxt(s) : ''))), palomita());
   const pedido = el('div', { class: 'pedido' }), n1 = el('b'), n2 = el('small');
-  const barra = el('div', { class: 'cuenta-sel', role: 'status' }, el('div', {}, n1, n2), el('button', { class: 'btn', on: () => {
+  // Muchas se hacen manos y pies: si ya eligió manos, se le ofrecen los pies sin buscar
+  const esManos = s => /^mano/i.test(s.categoria) ? s.duracion >= 45 : s.solo_nuevas || (/^promo/i.test(s.categoria) && /rubber|acr[ií]lic|gel/i.test(s.nombre)), pies = todos.filter(s => /^pie/i.test(s.categoria) && s.duracion >= 30 && !s.desde).slice(0, 2);
+  const masPies = el('div', { class: 'mas-pies' }, el('span', {}, '¿También pies?'), pies.map(s => el('button', { on: () => { alternar(s)(); aviso('Agregamos ' + s.nombre); } }, s.nombre.replace(/^pedicure\s*/i, '').replace(/^./, l => l.toUpperCase()) + (s.precio ? ' · ' + soles(s.precio) : ''))));
+  const barra = el('div', { class: 'cuenta-sel', role: 'status' }, masPies, el('div', {}, n1, n2), el('button', { class: 'btn', on: () => {
     if (!componer(e.sel)) return;
     if (aprobado() && e.dis !== '') e.dis = 'mari';
     fijarServicio(); if (!pasos().includes('diseno')) pedirDispo(true); sigue();
@@ -506,6 +522,7 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     filas.forEach(([id, b]) => b.setAttribute('aria-checked', String(e.sel.includes(id))));
     cuentas.forEach(([l, u]) => { const k = l.filter(s => e.sel.includes(s.id)).length; u.hidden = !k; u.textContent = k; });
     barra.hidden = !c;
+    { const el_ = e.sel.map(id => todos.find(s => s.id === id)).filter(Boolean); masPies.hidden = !pies.length || !el_.some(esManos) || el_.some(s => /^pie/i.test(s.categoria) || /pies|pedicure/i.test(s.nombre)); }
     if (c) { n1.textContent = (c.varios ? c.varios + ' servicios' : '1 servicio') + (c.precio ? ' · ' + precioTxt(c) : ''); n2.textContent = dura(c.duracion) + ' · ' + c.nombre; }
     const l = conMari(e.sel.map(id => todos.find(s => s.id === id)));
     pedido.replaceChildren(...(l.length ? l.map(s => el('div', {}, el('span', {}, s.nombre, el('small', {}, s.incluido ? 'Incluido en el precio de arriba' : dura(s.duracion) + (s.precio ? ' · ' + precioTxt(s) : ''))), el('button', { 'aria-label': 'Quitar ' + s.nombre, on: alternar(s) }, 'Quitar'))) : [el('p', {}, 'Elige abajo lo que quieres hacerte.')]), ...(l.length && aprobado() && !e.dm.basico && pideDiseno() ? [el('div', {}, el('span', {}, may(e.dm.nombre), el('small', {}, '+' + dura(e.dm.minutos) + (e.dm.precio ? ' · +' + soles(e.dm.precio) : '') + '. Aprobado por Mari')))] : []));
@@ -529,6 +546,7 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
   });
   refrescarSel();
   return [nota, pideCab, e.deMora ? [el('h1', {}, 'Confirma tus servicios'), el('p', { class: 'bajada' }, 'Esto es lo que nos pediste por Instagram. Quita o agrega lo que quieras.'), pedido] : [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Puedes elegir más de un servicio.')],
+    solaOCon(),
     packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op)] : null, e.deMora || packs.length ? el('h2', {}, e.deMora ? 'Agregar algo más' : 'Todos los servicios') : null, grupos, barra];
 });
 
@@ -548,6 +566,37 @@ PANTALLAS.diseno = () => conDatos(() => reconocer(), 'Un momento', () => {
     !espera && op(DIB.otro, d ? 'Otro diseño' : 'Con diseño', 'Dibujos, flores, piedras, 3D, personajes', '', () => { pide.hidden = false; setTimeout(() => pide.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60); }), pide];
 });
 
+function solaOCon() {
+  const op = (t, con) => el('button', { role: 'radio', 'aria-checked': String(!!e.amiga === con), on: ev => { if (!!e.amiga === con) return; e.amiga = con ? { nombre: '', contacto: '', sel: [], seguidas: false } : null; e.fecha = ''; e.hora = null; [...ev.currentTarget.parentNode.children].forEach(b => b.setAttribute('aria-checked', String(b === ev.currentTarget))); } }, t);
+  return el('div', { class: 'dosop', role: 'radiogroup', 'aria-label': '¿Para quién es la cita?' }, op('Solo para mí', false), op('Con una amiga', true));
+}
+PANTALLAS.amiga = () => conDatos(() => cfgLista, 'Un momento', () => {
+  const a = e.amiga, l = cfg.servicios.filter(s => !s.nivel && !s.desde && deSede(s) && s.duracion >= 15), cats = [...new Set(l.map(s => s.categoria || 'Otros'))], marcas = [];
+  a.sel = a.sel.filter(id => l.some(s => s.id === id));
+  const err = el('p', { class: 'error', role: 'alert' }), n1 = el('b'), n2 = el('small'), barra = el('div', { class: 'cuenta-sel', role: 'status' }, el('div', {}, n1, n2), el('button', { class: 'btn', on: () => seguir() }, 'Continuar'));
+  const nom = el('input', { type: 'text', value: a.nombre, placeholder: 'Cómo se llama', autocapitalize: 'words', maxLength: 50 }), con = el('input', { type: 'text', value: a.contacto, placeholder: '@usuario o 987 654 321', autocapitalize: 'none', maxLength: 40 });
+  nom.addEventListener('input', () => { a.nombre = nom.value.trim(); }); con.addEventListener('input', () => { a.contacto = con.value.trim(); });
+  const pack = () => a.sel.some(id => l.find(s => s.id === id).solo_nuevas), pideCon = el('label', {}, 'Su Instagram o celular', con, el('small', { style: 'display:block;margin-top:6px;color:var(--suave);font-weight:400' }, 'El pack es solo para primera visita. Con esto lo comprobamos.'));
+  const ver = () => { const t = deAmiga(); marcas.forEach(([id, b]) => b.setAttribute('aria-checked', String(a.sel.includes(id)))); barra.hidden = !t; pideCon.hidden = !pack(); if (t) { n1.textContent = (a.nombre.split(' ')[0] || 'Tu amiga') + (t.precio ? ' · ' + soles(t.precio) : ''); n2.textContent = dura(t.duracion) + ' · ' + t.nombre; } };
+  const seguir = () => {
+    if (a.nombre.length < 2) { err.textContent = 'Escribe el nombre de tu amiga.'; nom.focus(); return nom.scrollIntoView({ block: 'center' }); }
+    if (pack() && !a.contacto) { err.textContent = 'Falta su Instagram o celular para el pack de primera visita.'; con.focus(); return con.scrollIntoView({ block: 'center' }); }
+    err.textContent = ''; e.fecha = ''; e.hora = null; pedirDispo(true); sigue();
+  };
+  const fila = s => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true', style: 'flex:none' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>'));
+    const b = el('button', { class: 'serv', role: 'checkbox', on: () => { a.sel = a.sel.includes(s.id) ? a.sel.filter(x => x !== s.id) : a.sel.length >= 8 ? a.sel : (s.solo_nuevas ? a.sel.filter(x => !l.find(y => y.id === x).solo_nuevas) : a.sel).concat(s.id); ver(); } }, m, el('span', {}, s.nombre, el('small', {}, [s.solo_nuevas ? 'Solo si es su primera visita' : s.descripcion, dura(s.duracion)].filter(Boolean).join(' · '))), s.precio ? el('em', { class: 'num' }, soles(s.precio)) : null); marcas.push([s.id, b]); return b; };
+  const grupos = cats.map(c => { const de = l.filter(s => (s.categoria || 'Otros') === c), lista = el('div', { hidden: !de.some(s => a.sel.includes(s.id)) }, de.map(fila)), b = el('button', { class: 'cab', 'aria-expanded': String(!lista.hidden), on: () => { lista.hidden = !lista.hidden; g.classList.toggle('abre', !lista.hidden); b.setAttribute('aria-expanded', String(!lista.hidden)); } }, el('div', { class: 'cuerpo' }, el('b', {}, c), el('small', {}, de.length + (de.length === 1 ? ' servicio' : ' servicios'))), el('i', { 'aria-hidden': 'true' })), g = el('div', { class: 'grupo' + (lista.hidden ? '' : ' abre') }, b, lista); return g; });
+  ver();
+  return [el('h1', {}, '¿Qué se hace tu amiga?'), el('p', { class: 'bajada' }, 'Una sola reserva para las dos.'), el('label', {}, 'Su nombre', nom), pideCon, err, grupos,
+    el('p', { class: 'bajada', style: 'margin-top:14px' }, 'Si quiere cabello, o si son 3 o más, escríbenos y lo coordinamos.'), barra];
+});
+/** A la misma hora (dos manicuristas) o una después de la otra */
+function juntasOSeguidas(paso) {
+  if (!e.amiga || !e.amiga.sel.length) return null;
+  const op = (t, seg) => el('button', { role: 'radio', 'aria-checked': String(e.amiga.seguidas === seg), on: () => { if (e.amiga.seguidas === seg) return; e.amiga.seguidas = seg; e.fecha = ''; e.hora = null; pedirDispo(true); ir(paso, true); } }, t);
+  return el('div', { class: 'dosop', role: 'radiogroup', 'aria-label': 'Cómo las atendemos' }, op('A la misma hora', false), op('Una tras otra', true));
+}
+
 PANTALLAS.manicurista = () => {
   pedirDispo();
   const op = (m, sub) => el('button', { class: 'op', on: ev => { if ((e.man && e.man.id) !== (m && m.id)) { e.fecha = ''; e.hora = null; } e.man = m; elegir(ev.currentTarget, sigue); } },
@@ -558,8 +607,8 @@ const libres = d => d[e.man ? e.man.id : ''] || {};
 
 PANTALLAS.fecha = () => conDatos(() => pedirDispo(), 'Buscando días libres', d => {
   const l = libres(d), hoy = lima(Date.now()).fecha, con = Object.keys(l).filter(f => l[f].length).sort();
-  if (!con.length) return [el('h1', {}, 'Sin espacio por ahora'), el('p', { class: 'bajada' }, e.man ? e.man.nombre + ' no tiene horarios libres en estos días.' : 'No quedan horarios libres en ' + nombreSede(e.sede) + ' en estos días.'),
-    el('div', { class: 'pie' }, e.man && el('button', { class: 'btn', on: () => { e.man = null; ir('fecha'); } }, 'Ver con cualquiera'), (e.servicio.varios || disId()) && el('button', { class: 'btn dos', on: () => ir('servicio', true) }, 'Cambiar servicios (dura ' + dura(e.servicio.duracion) + ')'), el('button', { class: 'btn dos', on: () => ir('sede', true) }, 'Cambiar de sede'))];
+  if (!con.length) return [el('h1', {}, 'Sin espacio por ahora'), juntasOSeguidas('fecha'), el('p', { class: 'bajada' }, e.amiga && !e.amiga.seguidas ? 'No hay dos manicuristas libres a la misma hora en estos días. Prueba una tras otra.' : e.man ? e.man.nombre + ' no tiene horarios libres en estos días.' : 'No quedan horarios libres en ' + nombreSede(e.sede) + ' en estos días.'),
+    el('div', { class: 'pie' }, e.man && el('button', { class: 'btn', on: () => { e.man = null; ir('fecha'); } }, 'Ver con cualquiera'), (e.servicio.varios || disId() || e.amiga) && el('button', { class: 'btn dos', on: () => ir('servicio', true) }, 'Cambiar servicios (dura ' + dura(total().duracion) + ')'), el('button', { class: 'btn dos', on: () => ir('sede', true) }, 'Cambiar de sede'))];
   const g = el('div', { class: 'dias' }, ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map(x => el('span', { 'aria-hidden': 'true' }, x)));
   for (let i = 0; i < (deFecha(hoy).getUTCDay() + 6) % 7; i++) g.append(el('i'));
   for (let i = 0; i <= cfg.dias_max; i++) {
@@ -567,21 +616,21 @@ PANTALLAS.fecha = () => conDatos(() => pedirDispo(), 'Buscando días libres', d 
     g.append(el('button', { disabled: !ok, class: 'num' + (e.fecha === f ? ' elegida' : ''), 'aria-label': diaTxt(f) + (ok ? '' : ', sin espacio'), on: ev => { if (e.fecha !== f) e.hora = null; e.fecha = f; elegir(ev.currentTarget, sigue); } }, String(deFecha(f).getUTCDate())));
   }
   const fin = deFecha(new Date(+deFecha(hoy) + cfg.dias_max * 864e5).toISOString().slice(0, 10)), m1 = MESES[deFecha(hoy).getUTCMonth()], m2 = MESES[fin.getUTCMonth()];
-  return [el('h1', {}, '¿Qué día?'), el('p', { class: 'bajada' }, 'Lo más pronto: ' + diaTxt(con[0]) + '.'), el('h2', {}, may(m1) + (m1 === m2 ? '' : ' y ' + m2)), g];
+  return [el('h1', {}, '¿Qué día?'), juntasOSeguidas('fecha'), el('p', { class: 'bajada' }, 'Lo más pronto: ' + diaTxt(con[0]) + '.' + (soloCabello() && (cabello().con || {})[e.sede] ? ' Te atiende ' + cabello().con[e.sede] + '.' : '')), el('h2', {}, may(m1) + (m1 === m2 ? '' : ' y ' + m2)), g];
 });
 
 PANTALLAS.hora = () => conDatos(() => pedirDispo(), 'Buscando horarios', d => {
   const l = libres(d)[e.fecha] || [];
   if (!l.length) return [el('h1', {}, 'Ese día se llenó'), el('p', { class: 'bajada' }, 'Elige otro día, aún hay espacio.'), el('div', { class: 'pie' }, el('button', { class: 'btn', on: () => ir('fecha', true) }, 'Ver otros días'))];
   const grupo = (t, a, b) => { const x = l.filter(m => m >= a && m < b); return x.length ? [el('h2', {}, t), el('div', { class: 'horas' }, x.map(m => el('button', { class: 'num' + (e.hora === m ? ' elegida' : ''), on: ev => { e.hora = m; e.idem = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); elegir(ev.currentTarget, sigue); } }, hora(m))))] : []; };
-  return [el('h1', {}, '¿A qué hora?'), el('p', { class: 'bajada' }, may(diaTxt(e.fecha)) + '. Dura ' + dura(e.servicio.duracion) + '.'), ...grupo('Mañana', 0, 720), ...grupo('Tarde', 720, 1080), ...grupo('Noche', 1080, 1440)];
+  return [el('h1', {}, '¿A qué hora?'), el('p', { class: 'bajada' }, may(diaTxt(e.fecha)) + '. ' + (e.amiga && e.amiga.sel.length ? (e.amiga.seguidas ? 'Primero tú, después ' + e.amiga.nombre.split(' ')[0] + '. ' : 'Las dos empiezan juntas. ') : '') + 'Dura ' + dura(total().duracion) + '.'), ...grupo('Mañana', 0, 720), ...grupo('Tarde', 720, 1080), ...grupo('Noche', 1080, 1440)];
 });
 
 PANTALLAS.datos = () => {
-  const s = e.servicio, b = el('button', { class: 'btn', type: 'submit' }, s.adelanto ? 'Continuar al adelanto' : 'Confirmar mi cita');
+  const s = total(), b = el('button', { class: 'btn', type: 'submit' }, s.adelanto ? 'Continuar al adelanto' : 'Confirmar mi cita');
   return el('form', { style: 'display:contents', noValidate: true, onsubmit: ev => { ev.preventDefault(); reservar(b); } },
     el('h1', {}, 'Tus datos'),
-    el('p', { class: 'bajada' }, s.adelanto ? 'Para confirmar pedimos un adelanto de ' + soles(s.adelanto) + '.' : 'Con esto queda lista tu cita.'),
+    el('p', { class: 'bajada' }, s.adelanto ? 'Para confirmar pedimos un adelanto de ' + soles(s.adelanto) + (e.amiga && e.amiga.sel.length ? ' por las dos' : '') + '.' : 'Con esto queda lista tu cita.'),
     el('label', {}, 'Nombre y apellido', el('input', { type: 'text', id: 'nom', name: 'name', value: limpiarNombre(e.nombre), placeholder: 'Como te llamas', autocomplete: 'name', autocapitalize: 'words', maxLength: 50 })),
     el('label', {}, 'Celular', campoTel()),
     bloqueIg(),
@@ -596,11 +645,12 @@ async function reservar(b) {
   $('err').textContent = '';
   ocupado(b, 'Reservando');
   try {
-    const r = await api('reservar', { sede: e.sede, servicio: e.sel.join(','), diseno: disId(), cabello: cabId(), manicurista: e.man ? e.man.id : '', fecha: e.fecha, hora: e.hora, nombre: e.nombre, telefono: e.telefono, ig: e.ig, primera: e.nueva, idem: e.idem }, true, 45000);
+    const r = await api('reservar', { sede: e.sede, servicio: e.sel.join(','), diseno: disId(), cabello: cabId(), manicurista: e.man ? e.man.id : '', fecha: e.fecha, hora: e.hora, nombre: e.nombre, telefono: e.telefono, ig: e.ig, primera: e.nueva, idem: e.idem, ...paraApi() }, true, 45000);
     guardar(r.reserva); ls.set('sel', null);
     ir(e.reserva.estado === 'RETENIDA' ? 'pago' : 'fin');
   } catch (err) {
     if (err.codigo === 'OCUPADO') { aviso(err.message); e.hora = null; pedirDispo(true); return ir('hora', true); }
+    if (err.codigo === 'AMIGA') { aviso(err.message); return ir('amiga', true); }
     if (err.codigo === 'SEDE_SERVICIO') { aviso(err.message); await cargarCfg().catch(() => {}); return ir('servicio', true); }
     if (err.codigo === 'COTIZAR') { aviso(err.message); quienIg = ''; e.cab = null; e.servicio = null; return ir('servicio', true); }
     if (err.codigo === 'DISENO') { aviso(err.message); quienIg = ''; e.dm = null; e.dis = null; return ir('diseno', true); }
@@ -702,8 +752,9 @@ PANTALLAS.fin = () => {
     el('div', { class: 'ficha' },
       el('div', {}, el('span', {}, r.sin_lugar ? 'Pediste' : 'Cuándo'), el('b', {}, may(diaTxt(t.fecha)) + ', ' + hora(t.min))),
       el('div', {}, el('span', {}, 'Dónde'), el('b', {}, 'Essence ' + nombreSede(r.sede), ...(dir(r.sede) ? [el('br'), dir(r.sede)] : []))),
+      ...(r.partes ? r.partes.map(x => el('div', {}, el('span', {}, x.quien || (r.partes.filter(y => !y.quien).length > 1 ? hora(lima(x.inicio).min) : 'Tú')), el('b', {}, x.servicio, el('br'), hora(lima(x.inicio).min) + (x.manicurista !== 'Cualquiera' ? ' con ' + x.manicurista : '')))) : [
       el('div', {}, el('span', {}, 'Servicio'), el('b', {}, r.servicio)),
-      el('div', {}, el('span', {}, 'Manicurista'), el('b', {}, r.manicurista)),
+      el('div', {}, el('span', {}, 'Manicurista'), el('b', {}, r.manicurista))]),
       r.pagado ? el('div', {}, el('span', {}, 'Adelanto'), el('b', {}, r.pagado === 'total' ? 'Pagado completo' : soles(r.pagado) + (r.precio > r.pagado ? ', te falta ' + soles(r.precio - r.pagado) : ''))) : null),
     el('div', { class: 'pie' },
       !pend && botonCalendario(r),
@@ -757,13 +808,14 @@ function botonCalendario(r) {
   };
   return [el('button', { class: 'btn', on: principal }, 'Agregar a mi calendario'), extra];
 }
+function volverAmiga(r) { e.amiga = r.amiga ? { nombre: r.amiga.nombre, contacto: '', sel: r.amiga.servicio.split(','), seguidas: !!r.amiga.seguidas } : null; }
 function refrescar() {
   const r = e.reserva, firma = x => [x.estado, x.inicio, x.sede, x.manicurista, x.sin_lugar].join(), antes = firma(r);
   return api('estado', { id: r.id, token: r.token }, true).then(j => { if (e.reserva !== r) return; guardar(j.reserva); if (e.paso === 'fin' && firma(j.reserva) !== antes) ir('fin', true); }).catch(() => {});
 }
 function nueva() {
   e.reserva = null;
-  Object.assign(e, { sel: [], fuera: [], dis: null, deMora: false, eraMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '' });
+  Object.assign(e, { sel: [], fuera: [], dis: null, deMora: false, eraMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '', amiga: null });
   ir('sede', true);
 }
 
@@ -785,13 +837,13 @@ function nueva() {
       await c;
       e.reserva = g; guardar(j.reserva);
       const s = e.reserva.estado;
-      e.sede = e.reserva.sede; e.sel = String(e.reserva.servicios || '').split(',').filter(Boolean); separarDiseno(); if (e.dis === null) e.dis = ''; await reconocer().catch(() => {}); e.servicio = Object.assign({}, componer(e.sel) || cfg.servicios.find(x => x.nombre === e.reserva.servicio), { nombre: e.reserva.servicio, precio: e.reserva.precio, adelanto: e.reserva.adelanto, duracion: (e.reserva.fin - e.reserva.inicio) / 60000 });
-      const t = lima(e.reserva.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(x => x.nombre === e.reserva.manicurista) || null; e.nueva = !!(e.servicio && e.servicio.solo_nuevas);
+      e.sede = e.reserva.sede; e.sel = String(e.reserva.servicios || '').split(',').filter(Boolean); separarDiseno(); if (e.dis === null) e.dis = ''; volverAmiga(e.reserva); await reconocer().catch(() => {}); e.servicio = Object.assign({}, componer(e.sel) || cfg.servicios.find(x => x.nombre === e.reserva.servicio), { nombre: e.reserva.servicio }, e.reserva.partes ? {} : { precio: e.reserva.precio, adelanto: e.reserva.adelanto, duracion: (e.reserva.fin - e.reserva.inicio) / 60000 });
+      const t = lima(e.reserva.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(x => x.nombre === e.reserva.manicurista && x.hace !== 'cabello') || null; e.nueva = !!(e.servicio && e.servicio.solo_nuevas);
       if (s === 'RETENIDA' || (s === 'EXPIRADA' && e.reserva.adelanto)) return ir('pago');
       return ir('fin');
     } catch (x) {
       // Volvió de Yape con mal internet: su reserva NO se pierde, sigue en la pantalla de pago
-      if (x.codigo === 'RED' && (cfg.pago || {}).cuentas) { e.reserva = g; e.sede = g.sede; e.sel = String(g.servicios || '').split(',').filter(Boolean); e.servicio = componer(e.sel); separarDiseno(); if (e.dis === null) e.dis = ''; const t = lima(g.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(m => m.nombre === g.manicurista) || null; aviso('Tu internet está lento. Puedes subir tu captura igual.'); return ir('pago'); }
+      if (x.codigo === 'RED' && (cfg.pago || {}).cuentas) { e.reserva = g; e.sede = g.sede; e.sel = String(g.servicios || '').split(',').filter(Boolean); volverAmiga(g); e.servicio = componer(e.sel); separarDiseno(); if (e.dis === null) e.dis = ''; const t = lima(g.inicio); e.fecha = t.fecha; e.hora = t.min; e.man = cfg.manicuristas.find(m => m.nombre === g.manicurista && m.hace !== 'cabello') || null; aviso('Tu internet está lento. Puedes subir tu captura igual.'); return ir('pago'); }
       ls.set('reserva', null); e.reserva = null; e.sede = ''; e.servicio = null;
     }
   }
