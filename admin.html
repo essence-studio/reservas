@@ -126,7 +126,7 @@ function hoja(titulo, campos, guardar, borrar) {
   $('hoja').showModal(); $('hoja').scrollTop = 0;
 }
 const v = (f, n) => f.elements[n].type === 'checkbox' ? (f.elements[n].checked ? 'SI' : 'NO') : f.elements[n].value.trim();
-const item = (tabla, o) => adm('guardar', { tabla, item: o }).then(recargar);
+const item = (tabla, o) => adm('guardar', { tabla, item: o }).then(r => recargar().then(() => { if (r.reasignar) setTimeout(() => aviso(r.reasignar + (r.reasignar > 1 ? ' clientas volvieron' : ' clienta volvió') + ' a Por aprobar: elige quién la atiende.'), 900); }));
 const quitar = (tabla, id) => id ? () => adm('eliminar', { tabla, id }).then(recargar) : null;
 
 const h12 = t => { const [h, m] = t.split(':'); return (h % 12 || 12) + ':' + m + (h < 12 ? ' am' : ' pm'); };
@@ -202,9 +202,9 @@ VISTAS.disenos = () => {
     const activar = si => async x => { if (await con(x, () => adm('config', { valores: { diseno_auto: si } })) === true) pintar(); };
     const b = r.auto ? el('button', { class: 'btn dos', on: ev => activar('NO')(ev.currentTarget) }, 'Volver a que decida Mari') : listo ? el('button', { class: 'btn', on: ev => activar('SI')(ev.currentTarget) }, 'Que Mora decida sola') : r.ultimas ? doble('Que Mora decida sola', 'Aún aprende. ¿Activar?', 'dos', activar('SI')) : null;
     const fila = d => el('a', { class: 'fila', style: 'text-decoration:none;color:inherit', href: d.url }, el('div', {}, el('b', {}, d.nombre || '@' + d.ig), el('small', {}, d.creada + (d.tipo ? ' · ' + (d.diseno || d.pide || 'Cabello') + (d.diseno ? ' · S/ ' + d.precio + ' · ' + minutos(Number(d.minutos)) : '') : d.diseno ? ' · ' + d.diseno + (Number(d.minutos) ? ' · +' + minutos(Number(d.minutos)) : '') : ''))), el('span', { class: 'chip r' }, d.diseno ? 'Corregir' : d.tipo ? 'Poner precio' : 'Ver foto'));
-    caja.replaceChildren(el('div', { class: 'carta' }, el('b', { style: 'font-size:18px' }, r.auto ? 'Mora decide sola' : listo ? 'Mora ya está lista' : 'Mora está aprendiendo'),
+    caja.replaceChildren(...[el('div', { class: 'carta' }, el('b', { style: 'font-size:18px' }, r.auto ? 'Mora decide sola' : listo ? 'Mora ya está lista' : 'Mora está aprendiendo'),
         el('p', { class: 'sub', style: 'margin:4px 0 ' + (b ? '12px' : '0') }, !r.ultimas ? 'Los diseños básicos los resuelve sola. Los demás se los manda a Mari y aprende de sus respuestas.' : 'Coincidió con Mari en ' + r.aciertos + ' de ' + r.ultimas + ' (' + pct + ' %).' + (r.cortos ? ' En ' + r.cortos + ' calculó menos tiempo del necesario.' : '') + (r.auto ? ' Las fotos dudosas las sigue viendo Mari.' : listo ? ' Ya puedes dejar que decida.' : ' La meta: 30 fotos con 90 % de aciertos.')), b),
-      el('h2', {}, 'Esperando a Mari'), lista(r.pendientes.map(fila), 'Nada por aprobar.'), ...(r.hechos.length ? [el('h2', {}, 'Cabello con precio'), lista(r.hechos.map(fila), '')] : []), ...(r.autos.length ? [el('h2', {}, 'Resueltos por Mora'), lista(r.autos.map(fila), '')] : []));
+      el('h2', {}, 'Esperando a Mari'), lista(r.pendientes.map(fila), 'Nada por aprobar.'), el('p', { class: 'sub', style: 'margin:10px 0 12px' }, r.celulares ? 'Los avisos le llegan a ' + r.celulares + (r.celulares > 1 ? ' celulares marcados. ' : ' celular marcado. ') : 'Los avisos le llegan a todo el salón. Para que solo le lleguen a Mari, que abra una y active “Avisarme en este celular”.'), r.celulares ? doble('Volver a avisar a todo el salón', '¿Segura? Toca otra vez', 'dos', async x => { if (await con(x, () => adm('celulares'), 'Ahora le llegan a todas') === true) pintar(); }) : null, ...(r.hechos.length ? [el('h2', {}, 'Cabello con precio'), lista(r.hechos.map(fila), '')] : []), ...(r.autos.length ? [el('h2', {}, 'Resueltos por Mora'), lista(r.autos.map(fila), '')] : [])].filter(Boolean));
   }).catch(e => { if (tab === 'disenos') caja.replaceChildren(el('div', { class: 'vacio' }, e.message)); });
   return [el('h1', {}, 'Por aprobar'), caja];
 };
