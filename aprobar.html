@@ -37,10 +37,13 @@
 const API = 'https://script.google.com/macros/s/AKfycbyPkh1G7l-fwfjZZGdNzKoGObPXNMrIz69HaQOQqUN15JKl8xWSDk39AOzEamLg_rNK/exec';
 const q = new URLSearchParams(location.search), llave = { id: q.get('id') || '', k: q.get('k') || '' }, m = document.getElementById('m');
 // Esta página vive dentro del Admin. Si alguien la abre suelta, se pasa al Admin con esa aprobación abierta
-if (window.top === window) location.replace('admin.html#aprobar=' + encodeURIComponent(llave.id) + '.' + encodeURIComponent(llave.k));
+if (window.top === window) location.replace((/\/booking-app\//.test(location.pathname) ? './' : 'admin.html') + '#aprobar=' + encodeURIComponent(llave.id) + '.' + encodeURIComponent(llave.k));
 const alPadre = x => window.top.postMessage(Object.assign({ essence: 'aprobar' }, x), location.origin);
-/** Instagram no se puede ver dentro del Admin: se abre aparte */
-function irChat(ig) { const u = chat(ig), w = window.open(u, '_blank'); if (!w) window.top.location.href = u; }
+/** Instagram se abre en su app. En el iPhone solo salta con un toque real sobre un enlace de la misma ventana; con ventana nueva sale una web encima */
+const IPH = window.top.navigator.standalone === true, VA = IPH ? '_top' : '_blank';
+function irChat(ig) { const u = chat(ig), w = IPH ? null : window.open(u, '_blank'); if (!w) window.top.location.href = u; }
+const copia = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => {});
+const copiaYva = (ig, t) => el('a', { class: 'btn', href: chat(ig), target: VA, rel: 'noopener', on: ev => { const c = copia(t); if (!IPH) { ev.preventDefault(); c.then(() => irChat(ig)); } } }, 'Copiar mensaje y abrir chat');
 function el(t, p, ...h) { const n = document.createElement(t); Object.entries(p || {}).forEach(([k, v]) => { if (v == null || v === false) return; if (k === 'on') n.addEventListener('click', v); else if (k === 'class') n.className = v; else if (k in n) n[k] = v; else n.setAttribute(k, v); }); n.append(...h.flat().filter(x => x != null && x !== false)); return n; }
 async function api(action, o) {
   for (let i = 0; ; i++) {
@@ -76,10 +79,10 @@ function pintar(d) {
     b.disabled = true; b.textContent = d.cita ? 'Ajustando…' : 'Enviando…'; err.textContent = '';
     try {
       const r = await api('disenoAprobar', { nivel, minutos: t, precio: p, forzar, mini: await mini(d.fotos[0]) }), yaSabe = r.avisada ? ' Mora ya se lo avisó.' : '';
-      const abrir = x => el('a', { class: 'btn dos', href: chat(d.ig), target: '_blank', rel: 'noopener' }, x);
+      const abrir = x => el('a', { class: 'btn dos', href: chat(d.ig), target: VA, rel: 'noopener' }, x);
       if (r.cita) return fin('✓', 'Cita ajustada', r.cita.antes === r.cita.ahora ? 'Ya tenía el tiempo correcto: ' + dura(r.cita.ahora) + '.' : 'Pasó de ' + dura(r.cita.antes) + ' a ' + dura(r.cita.ahora) + '.' + yaSabe, abrir('Abrir su chat'));
       if (r.enviado) return fin('✓', '¡Listo!', 'Mora ya le envió a ' + quien + ' su enlace para agendar.', abrir('Ver su chat'));
-      const c = el('button', { class: 'btn', on: () => { (navigator.clipboard ? navigator.clipboard.writeText(r.mensaje) : Promise.reject()).catch(() => {}).then(() => { irChat(d.ig); }); } }, 'Copiar mensaje y abrir chat');
+      const c = copiaYva(d.ig, r.mensaje);
       fin('!', 'Aprobado, falta enviarlo', 'Instagram no dejó que Mora escribiera, pasa cuando ella escribió hace más de 24 horas. Pégale tú el mensaje.', c);
     } catch (e) {
       b.disabled = false; b.textContent = texto; err.textContent = e.message;
@@ -90,7 +93,7 @@ function pintar(d) {
     el('div', { class: 'fotos' }, d.fotos.map((f, i) => el('a', {}, el('img', { src: f, alt: 'Diseño que quiere ' + quien + (i ? ' (' + (i + 1) + ')' : '') })))),
     el('p', { class: 'mora' }, (d.fotos.length > 1 ? 'Mandó ' + d.fotos.length + ' fotos, desliza para verlas. ' : '') + (ya ? 'Ya se resolvió. Si está mal, corrígelo aquí.' : d.mora ? 'Mora cree que es ' + d.mora + '. Si está bien, solo aprueba.' : 'Elige el tipo de diseño.')),
     el('div', { class: 'tipos' }, tipos), aj,
-    el('div', { class: 'pie' }, err, b, el('button', { class: 'link', on: async ev => { ev.currentTarget.disabled = true; try { await api('disenoAprobar', { nivel: 'otro' }); if (SIGUE) return fin('✓', 'Queda contigo', 'Escríbele tú por su chat.', el('a', { class: 'btn dos', href: chat(d.ig), target: '_blank', rel: 'noopener' }, 'Abrir su chat')); irChat(d.ig); alPadre({ hecho: true, cerrar: true }); } catch (e) { err.textContent = e.message; } } }, 'Mejor le escribo yo')));
+    el('div', { class: 'pie' }, err, b, el('button', { class: 'link', on: async ev => { ev.currentTarget.disabled = true; try { await api('disenoAprobar', { nivel: 'otro' }); if (SIGUE || IPH) return fin('✓', 'Queda contigo', 'Escríbele tú por su chat.', el('a', { class: 'btn dos', href: chat(d.ig), target: VA, rel: 'noopener' }, 'Abrir su chat')); irChat(d.ig); alPadre({ hecho: true, cerrar: true }); } catch (e) { err.textContent = e.message; } } }, 'Mejor le escribo yo')));
   ver();
 }
 /** Cabello y maquillaje: Mari elige servicio, precio final y tiempo total */
@@ -108,10 +111,10 @@ function pintarCabello(d) {
   const b = el('button', { class: 'btn', on: async () => {
     b.disabled = true; b.textContent = d.cita ? 'Ajustando…' : 'Enviando…'; err.textContent = '';
     try {
-      const r = await api('disenoAprobar', { servicios: sel, minutos: t, precio: p, asignadas: quien_, forzar }), abrir = x => el('a', { class: 'btn dos', href: chat(d.ig), target: '_blank', rel: 'noopener' }, x);
+      const r = await api('disenoAprobar', { servicios: sel, minutos: t, precio: p, asignadas: quien_, forzar }), abrir = x => el('a', { class: 'btn dos', href: chat(d.ig), target: VA, rel: 'noopener' }, x);
       if (r.cita) return fin('✓', 'Cita ajustada', (r.cita.antes === r.cita.ahora ? 'El tiempo queda igual: ' + dura(r.cita.ahora) + '.' : 'Pasó de ' + dura(r.cita.antes) + ' a ' + dura(r.cita.ahora) + '.') + (r.avisada ? ' Mora ya le avisó el cambio.' : ''), abrir('Abrir su chat'));
       if (r.enviado) return fin('✓', '¡Listo!', 'Mora ya le envió a ' + quien + ' su precio y su enlace para agendar.', abrir('Ver su chat'));
-      fin('!', 'Aprobado, falta enviarlo', 'Instagram no dejó que Mora escribiera, pasa cuando ella escribió hace más de 24 horas. Pégale tú el mensaje.', el('button', { class: 'btn', on: () => { (navigator.clipboard ? navigator.clipboard.writeText(r.mensaje) : Promise.reject()).catch(() => {}).then(() => { irChat(d.ig); }); } }, 'Copiar mensaje y abrir chat'));
+      fin('!', 'Aprobado, falta enviarlo', 'Instagram no dejó que Mora escribiera, pasa cuando ella escribió hace más de 24 horas. Pégale tú el mensaje.', copiaYva(d.ig, r.mensaje));
     } catch (e) { b.disabled = false; err.textContent = e.message; forzar = e.codigo === 'CHOCA'; b.textContent = forzar ? 'Alargar igual' : texto; }
   } }, texto);
   /** Una persona por sede. Primero las que hacen cabello; el resto detrás de "Otra" */
@@ -130,7 +133,7 @@ function pintarCabello(d) {
     el('div', { class: 'ajustes' }, aj('Precio final S/', ip, mueve(() => { p = Math.max(0, p - 10); }), mueve(() => { p += 10; })), aj('Tiempo total', bt, mueve(() => { t = Math.max(15, t - 15); }), mueve(() => { t = Math.min(600, t + 15); }))),
     d.servicios.some(s => /alisad/i.test(s.nombre) && sel.includes(s.id)) && el('div', { class: 'tipos', style: 'grid-template-columns:repeat(3,1fr);margin-top:10px' }, [240, 270, 300].map(x => el('button', { on: () => { tocado = true; t = x; ver(); } }, x % 60 ? Math.floor(x / 60) + ' h 30' : x / 60 + ' horas'))),
     el('div', { class: 'rot' }, '¿Quién la atiende?'), ...equipo, cabe, el('div', { class: 'rot' }, 'Servicio'), caja,
-    el('div', { class: 'pie' }, err, b, el('button', { class: 'link', on: async ev => { ev.currentTarget.disabled = true; try { await api('disenoAprobar', { nivel: 'otro' }); if (SIGUE) return fin('✓', 'Queda contigo', 'Escríbele tú por su chat.', el('a', { class: 'btn dos', href: chat(d.ig), target: '_blank', rel: 'noopener' }, 'Abrir su chat')); irChat(d.ig); alPadre({ hecho: true, cerrar: true }); } catch (e) { err.textContent = e.message; } } }, 'Mejor le escribo yo'))].filter(Boolean));
+    el('div', { class: 'pie' }, err, b, el('button', { class: 'link', on: async ev => { ev.currentTarget.disabled = true; try { await api('disenoAprobar', { nivel: 'otro' }); if (SIGUE || IPH) return fin('✓', 'Queda contigo', 'Escríbele tú por su chat.', el('a', { class: 'btn dos', href: chat(d.ig), target: VA, rel: 'noopener' }, 'Abrir su chat')); irChat(d.ig); alPadre({ hecho: true, cerrar: true }); } catch (e) { err.textContent = e.message; } } }, 'Mejor le escribo yo'))].filter(Boolean));
   base(); ver();
 }
 function cargar() { api('disenoVer').then(d => { SIGUE = d.siguiente; (d.tipo === 'cabello' ? pintarCabello : pintar)(d); }).catch(e => { m.replaceChildren(el('div', { class: 'fin' }, el('h1', {}, 'No se pudo abrir'), el('p', {}, e.message), el('button', { class: 'btn', on: () => location.reload() }, 'Reintentar'))); }); }

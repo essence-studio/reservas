@@ -65,7 +65,7 @@
   .motivo { background:#FFF4E5; color:#7A4A00; border-radius:12px; padding:10px 12px; margin:12px 0; }
   .cap { display:block; max-width:100%; max-height:420px; margin:12px auto 0; border-radius:12px; }
   .vacio { text-align:center; color:var(--suave); padding:34px 20px; background:var(--carta); border-radius:16px; }
-  .pin { min-height:100vh; min-height:100dvh; display:grid; place-content:center; text-align:center; gap:14px; padding:20px; } .pin input { width:240px; height:60px; text-align:center; font-size:28px; letter-spacing:8px; border:1.5px solid var(--linea); border-radius:16px; background:#fff; }
+  .pin { min-height:100vh; min-height:100dvh; display:grid; place-content:center; text-align:center; gap:14px; padding:20px; } .pin input { justify-self:center; width:240px; height:60px; text-align:center; font-size:28px; letter-spacing:8px; border:1.5px solid var(--linea); border-radius:16px; background:#fff; }
   .err { color:var(--mal); min-height:22px; margin:4px 0; }
   dialog { border:0; padding:0; width:min(560px,100%); max-width:100%; max-height:92dvh; margin:auto auto 0; border-radius:22px 22px 0 0; background:var(--fondo); color:inherit; } dialog::backdrop { background:#1d1d1f66; }
   @media (min-width:640px) { dialog { margin:auto; border-radius:22px; } }
@@ -127,8 +127,8 @@ function doble(txt, seguro, clase, fn) { const b = el('button', { class: 'btn ' 
 function entrar(msg) {
   if ($('hoja').open) $('hoja').close();
   const i = el('input', { type: 'password', inputMode: 'numeric', autocomplete: 'current-password', 'aria-label': 'PIN' }), er = el('p', { class: 'err', role: 'alert' }, msg || ''), b = el('button', { class: 'btn' }, 'Entrar');
-  $('app').replaceChildren(el('form', { class: 'pin', onsubmit: async ev => { ev.preventDefault(); b.disabled = true; er.textContent = ''; try { const j = await api('login', { pin: i.value.trim() }); sesion = j.sesion; try { localStorage.setItem('essence_admin', sesion); } catch (x) {} D = j; pintar(); } catch (e) { er.textContent = e.message; i.select(); } b.disabled = false; } }, el('h1', { style: 'margin:0' }, 'Reservas Essence'), i, b, er));
-  i.focus();
+  $('app').replaceChildren(el('form', { class: 'pin', onsubmit: async ev => { ev.preventDefault(); b.disabled = true; er.textContent = ''; try { const j = await api('login', { pin: i.value.trim() }); sesion = j.sesion; try { localStorage.setItem('essence_admin', sesion); } catch (x) {} D = j; pintar(); } catch (e) { er.textContent = e.message; i.select(); } b.disabled = false; } }, el('h1', { style: 'margin:0' }, 'Reservas Essence'), i, b, er, enBooking && el('a', { href: '../', style: 'padding:12px;color:var(--rosa-hondo);font-weight:500;text-decoration:none' }, 'Volver a Booking'), el('div', { style: 'max-width:340px' }, apCaja)));
+  if (!IPHONE) i.focus();
 }
 async function recargar() { D = await adm('datos'); }
 
@@ -138,7 +138,7 @@ function pintar() {
   tab = ruta();
   const raiz = BARRA.some(x => x[0] === tab) ? tab : 'mas';
   const nav = el('nav', { 'aria-label': 'Menú' }, BARRA.map(([k, t]) => el('button', { id: 'b_' + k, 'aria-current': String(k === raiz), on: () => { if (tab === k) { scrollTo({ top: 0, behavior: 'smooth' }); pintar(); } else ir(k); } }, ic(k), t)));
-  $('app').replaceChildren(el('div', { class: 'marco' }, raiz !== tab && !(tab === 'servicios' && verSedes) && el('button', { class: 'volver', on: () => ir('mas') }, el('span', { style: 'transform:rotate(180deg);display:inline-flex' }, ic('flecha')), 'Más'), el('div', { id: 'v' })), nav);
+  $('app').replaceChildren(el('div', { class: 'marco' }, enBooking && raiz === tab && el('a', { class: 'volver', href: '../', style: 'text-decoration:none' }, el('span', { style: 'transform:rotate(180deg);display:inline-flex' }, ic('flecha')), 'Booking'), raiz !== tab && !(tab === 'servicios' && verSedes) && el('button', { class: 'volver', on: () => ir('mas') }, el('span', { style: 'transform:rotate(180deg);display:inline-flex' }, ic('flecha')), 'Más'), el('div', { id: 'v' })), nav);
   $('v').append(...[VISTAS[tab]()].flat(5).filter(Boolean)); marcar();
 }
 // Cada pantalla tiene su dirección: el botón "atrás" del celular funciona
@@ -154,7 +154,7 @@ function abreAprobar(a) {
   const h = $('aprobar'), f = el('iframe', { title: 'Aprobar', src: 'aprobar.html?id=' + encodeURIComponent(a.id) + '&k=' + encodeURIComponent(a.k) });
   h.replaceChildren(el('header', {}, el('b', {}, 'Por aprobar'), el('button', { type: 'button', 'aria-label': 'Cerrar', on: () => h.close() }, '✕')), f); h.hecho = false; if (!h.open) h.showModal();
 }
-const abreUrl = u => { const a = deEnlace(u); if (a) { window.focus(); abreAprobar(a); } else if (u) window.open(u, '_blank'); };
+const abreUrl = u => { const a = deEnlace(u); if (a) { window.focus(); abreAprobar(a); } else if (u) abreFuera(u); };
 $('aprobar').addEventListener('close', () => {
   const h = $('aprobar'); h.replaceChildren();
   // Vino de un aviso y ya hay otro Admin abierto en la computadora: esta pestaña sobra
@@ -165,7 +165,7 @@ addEventListener('message', e => { if (e.origin !== location.origin || !e.data |
   });
 document.addEventListener('click', e => { const x = e.target.closest && e.target.closest('a[href*="diseno.html?"]'), a = x && deEnlace(x.href); if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); abreAprobar(a); } });
 /** Entró desde un aviso */
-function desdeAviso() { const a = deHash(); if (!a) return; history.replaceState(null, '', '#disenos'); porEnlace = true; abreAprobar(a); }
+function desdeAviso() { const a = deHash(); if (!a) return; ultAviso.u = a.id; ultAviso.t = Date.now(); history.replaceState(null, '', '#disenos'); porEnlace = true; abreAprobar(a); }
 let salio = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { salio = Date.now(); return; } if (D && sesion && salio && Date.now() - salio > 2000 && !$('hoja').open && ['inicio', 'disenos'].includes(ruta())) pintar(); });
 addEventListener('hashchange', () => { if (deHash()) { desdeAviso(); if (D && sesion) pintar(); return; } if (!D || !sesion) return; if ($('hoja').open) $('hoja').close(); verSedes = false; pintar(); scrollTo(0, 0); });
 /** Globitos con lo que falta hacer */
@@ -234,7 +234,7 @@ VISTAS.inicio = () => {
   const cargar = () => { const y = ++turno; adm('dia', { fecha: verDia }).then(r => { if (y !== turno || tab !== 'inicio') return; datos = r; pintarTareas(r); pintarAgenda(); }).catch(e => { if (y === turno && tab === 'inicio') { tareas.replaceChildren(el('div', { class: 'vacio' }, e.message, el('div', { style: 'margin-top:12px' }, el('button', { class: 'btn dos', on: cargar }, 'Reintentar')))); } }); };
   const acc = (k, t, on) => el('button', { on }, ic(k), t);
   pintarAgenda(); cargar();
-  return [el('h1', {}, 'Hola 👋'), el('p', { class: 'sub' }, 'Hoy es ' + largo(hoy)), alCaja, tareas, el('h2', {}, 'Hacer rápido'), el('div', { class: 'acc' }, acc('enlace', 'Enviar enlace a una clienta', () => hojaVer('Enlace para una clienta', [enlace()])), acc('bloqueos', 'Cerrar un día o unas horas', () => fBloq({ desde: verDia, hasta: verDia })), acc('horarios', 'Cambiar el horario de un día', () => fEsp({ fecha: '', abre: '10:00', cierra: '17:00' })), acc('buscar', 'Buscar una clienta', () => ir('clientas'))), agenda];
+  return [el('h1', {}, 'Hola 👋'), el('p', { class: 'sub' }, 'Hoy es ' + largo(hoy)), alCaja, apCaja, tareas, el('h2', {}, 'Hacer rápido'), el('div', { class: 'acc' }, acc('enlace', 'Enviar enlace a una clienta', () => hojaVer('Enlace para una clienta', [enlace()])), acc('bloqueos', 'Cerrar un día o unas horas', () => fBloq({ desde: verDia, hasta: verDia })), acc('horarios', 'Cambiar el horario de un día', () => fEsp({ fecha: '', abre: '10:00', cierra: '17:00' })), acc('buscar', 'Buscar una clienta', () => ir('clientas'))), agenda];
 };
 VISTAS.mas = () => {
   const act = D.manicuristas.filter(m => si(m.activa)).length, vis = D.servicios.filter(s => si(s.visible)).length, hoy = aISO(enLima()), bl = D.bloqueos.filter(b => !b.hasta || b.hasta >= hoy).length + (D.turnos || []).filter(t => t.abre).length;
@@ -311,9 +311,9 @@ VISTAS.reservas = () => {
 /** Enlace personal: con él la web reconoce a la clienta */
 function enlace() {
   const u = el('input', { placeholder: '@usuario', autocapitalize: 'none', autocomplete: 'off', spellcheck: false }), n = el('input', { placeholder: 'Nombre (opcional)', autocomplete: 'off' });
-  const armar = () => { const x = u.value.trim().toLowerCase().replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/^@/, '').replace(/[\/?].*$/, ''); if (!/^[a-z0-9._]{1,30}$/.test(x)) { aviso('Escribe el usuario de Instagram'); u.focus(); return null; } return { x, url: new URL('./', location.href).href + '?ig=' + encodeURIComponent(x) + (n.value.trim() ? '&n=' + encodeURIComponent(n.value.trim()) : '') }; };
+  const armar = () => { const x = u.value.trim().toLowerCase().replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/^@/, '').replace(/[\/?].*$/, ''); if (!/^[a-z0-9._]{1,30}$/.test(x)) { aviso('Escribe el usuario de Instagram'); u.focus(); return null; } return { x, url: WEB + '?ig=' + encodeURIComponent(x) + (n.value.trim() ? '&n=' + encodeURIComponent(n.value.trim()) : '') }; };
   const copiar = d => (navigator.clipboard ? navigator.clipboard.writeText(d.url) : Promise.reject()).then(() => aviso('Enlace copiado: pégalo en su chat'), () => aviso(d.url));
-  return el('div', { class: 'carta' }, el('b', {}, 'Enlace para una clienta'), el('p', { class: 'sub', style: 'margin:2px 0 12px' }, 'La web la saluda y sabe si es su primera visita.'), el('div', { class: 'dos-col c' }, u, n), el('div', { class: 'btns' }, el('button', { type: 'button', class: 'btn dos', on: () => { const d = armar(); if (d) copiar(d); } }, 'Copiar'), el('button', { type: 'button', class: 'btn', on: () => { const d = armar(); if (d) { copiar(d); window.open('https://ig.me/m/' + d.x, '_blank'); } } }, 'Copiar y abrir chat')));
+  return el('div', { class: 'carta' }, el('b', {}, 'Enlace para una clienta'), el('p', { class: 'sub', style: 'margin:2px 0 12px' }, 'La web la saluda y sabe si es su primera visita.'), el('div', { class: 'dos-col c' }, u, n), el('div', { class: 'btns' }, el('button', { type: 'button', class: 'btn dos', on: () => { const d = armar(); if (d) copiar(d); } }, 'Copiar'), el('button', { type: 'button', class: 'btn', on: () => { const d = armar(); if (d) { copiar(d); abreFuera('https://ig.me/m/' + d.x); } } }, 'Copiar y abrir chat')));
 }
 function pendiente(x, cargar) {
   const monto = el('input', { type: 'number', step: 'any', min: 0, inputMode: 'decimal', value: Number(x.ia_monto) || x.adelanto_req }), cap = el('div');
@@ -351,7 +351,7 @@ VISTAS.disenos = () => {
         el('p', { class: 'sub', style: 'margin:4px 0 ' + (b ? '12px' : '0') }, !r.ultimas ? 'Los diseños básicos los resuelve sola. Los demás se los manda a Mari y aprende de sus respuestas.' : 'Coincidió con Mari en ' + r.aciertos + ' de ' + r.ultimas + ' (' + pct + ' %).' + (r.cortos ? ' En ' + r.cortos + ' calculó menos tiempo del necesario.' : '') + (r.auto ? ' Las fotos dudosas las sigue viendo Mari.' : listo ? ' Ya puedes dejar que decida.' : ' La meta: 30 fotos con 90 % de aciertos.')), b),
       el('h2', {}, 'Esperando a Mari'), lista(r.pendientes.map(fila), 'Nada por aprobar.'), el('p', { class: 'sub', style: 'margin:10px 0 12px' }, r.celulares ? 'Los avisos le llegan a ' + r.celulares + (r.celulares > 1 ? ' celulares marcados. ' : ' celular marcado. ') : 'Los avisos le llegan a todo el salón.'), r.celulares ? doble('Volver a avisar a todo el salón', '¿Segura? Toca otra vez', 'dos', async x => { if (await con(x, () => adm('celulares'), 'Ahora le llegan a todas') === true) pintar(); }) : null, ...(r.hechos.length ? [el('h2', {}, 'Cabello con precio'), lista(r.hechos.map(fila), '')] : []), ...(r.autos.length ? [el('h2', {}, 'Resueltos por Mora'), lista(r.autos.map(fila), '')] : [])].filter(Boolean));
   }).catch(e => { if (tab === 'disenos') caja.replaceChildren(el('div', { class: 'vacio' }, e.message)); });
-  return [el('h1', {}, 'Por aprobar'), caja];
+  return [el('h1', {}, 'Por aprobar'), apCaja, caja];
 };
 
 // ============ MANICURISTAS ============
@@ -515,7 +515,7 @@ VISTAS.clientas = () => {
 // ============ SALÓN ============
 VISTAS.salon = () => {
   const c = D.config, ks = ['whatsapp', 'instagram', 'dir_miraflores', 'ref_miraflores', 'dir_surco', 'ref_surco', 'nuevas_ven_todo', 'interna_cupos', 'interna_invalidar', 'url_admin', 'correo_resumen', 'recordar_desde', 'recordar_hasta', 'seguimiento', 'seguir_horas', 'seguir_desde', 'seguir_hasta'];
-  const url = c.url_admin || location.href.split(/[?#]/)[0], hojaI = el('input', { placeholder: 'https://docs.google.com/spreadsheets/…', type: 'url' }), res = el('div');
+  const url = c.url_admin || WEB + 'admin.html', hojaI = el('input', { placeholder: 'https://docs.google.com/spreadsheets/…', type: 'url' }), res = el('div');
   const bi = el('button', { class: 'btn dos', on: () => con(bi, async () => { const r = await adm('importar', { hoja: hojaI.value }); await recargar(); aviso('Importado: ' + r.manicuristas + ' manicuristas y ' + r.servicios + ' servicios'); }) }, 'Importar');
   const bp = el('button', { class: 'btn dos', on: () => con(bp, async () => { const r = await adm('probar'); res.replaceChildren(lista(r.pruebas.map(p => el('div', { class: 'fila' }, el('div', {}, el('b', {}, p.nombre), el('small', {}, p.detalle)), el('span', { class: 'chip ' + (p.ok ? 'ok' : 'mal') }, p.ok ? 'Bien' : 'Falla'))), '')); }) }, 'Probar conexiones');
   const res2 = el('div'), bs = el('button', { type: 'button', class: 'btn dos', on: () => con(bs, async () => { const r = await adm('semanal'); res2.replaceChildren(...r.detalle.map(x => el('p', { class: 'sub', style: 'margin:10px 0 0' }, x))); }) }, 'Hacer copia y enviar resumen ahora');
@@ -655,9 +655,60 @@ function alPinta() {
     AL.ultimos.length ? el('div', { style: 'margin-top:10px' }, AL.ultimos.map(x => el('a', { href: x.url || '#', target: '_blank', rel: 'noopener', style: 'display:block;padding:9px 0;border-top:1px solid var(--linea);text-decoration:none;color:inherit' }, el('b', { style: 'font-weight:600' }, x.titulo), el('span', { style: 'float:right;color:var(--suave);font-size:14px' }, HORA_AL(x.t)), el('small', { style: 'display:block;color:var(--suave);font-size:14px;overflow-wrap:anywhere' }, x.texto)))) : null));
 }
 
+// ============ RESERVAS COMO APP DEL CELULAR ============
+/* Vive en la misma dirección que Booking para que sus avisos la abran como app y no como una web encima.
+   dir: esta copia es la de la app · sola: abierta desde un ícono del iPhone · mia: ese ícono es el de Reservas (si no, estamos dentro de Booking) */
+const CASA = 'https://agenciammedia-debug.github.io/booking-app/', IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const guardado = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; };
+const AP = { dir: location.pathname.indexOf('/booking-app/reservas/') === 0, sola: IPHONE && navigator.standalone === true, mia: false, os: null };
+if (AP.dir && AP.sola && /[?&]app=1/.test(location.search)) { guardado('essence_app', 'reservas'); history.replaceState(null, '', location.pathname + location.hash); }
+AP.mia = AP.dir && AP.sola && guardado('essence_app') === 'reservas';
+const enBooking = AP.dir && AP.sola && !AP.mia, WEB = AP.dir ? 'https://essence-studio.github.io/reservas/' : new URL('./', location.href).href;
+/** El mismo OneSignal de Booking. En el iPhone cada ícono tiene su propia suscripción */
+function avisosDe() {
+  return AP.os = AP.os || new Promise((ok, mal) => {
+    (window.OneSignalDeferred = window.OneSignalDeferred || []).push(async O => { try { await O.init({ appId: 'ecd032a3-173d-410c-b6ee-be8d7bfee804', serviceWorkerPath: '/booking-app/OneSignalSDKWorker.js', serviceWorkerParam: { scope: '/booking-app/' } }); ok(O); } catch (e) { mal(e); } });
+    document.head.append(el('script', { src: 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js', onerror: () => { AP.os = null; mal(new Error('No hay conexión. Intenta otra vez.')); } }));
+  });
+}
+/** "reservas" en este celular: aquí solo llegan los avisos de aprobar. Los demás siguen en Booking */
+async function apuntarse() { const O = await avisosDe(); if (!O.User.PushSubscription.optedIn) await O.User.PushSubscription.optIn(); O.User.addTag('reservas', 'si'); return O; }
+const ultAviso = { u: '', t: 0 };
+function irAviso(u) {
+  const a = deEnlace(u), k = a ? a.id : u; if (!/^https:/.test(u || '') || (ultAviso.u === k && Date.now() - ultAviso.t < 8000)) return;
+  ultAviso.u = k; ultAviso.t = Date.now();
+  if (a) location.hash = 'aprobar=' + encodeURIComponent(a.id) + '.' + encodeURIComponent(a.k);
+  else if (u.indexOf(CASA + 'reservas/') === 0) { if (u.includes('#')) location.hash = u.split('#')[1]; }
+  else location.href = u;
+}
+/** A veces el iPhone abre la app en su inicio y pierde a dónde iba el aviso: queda anotado y se retoma */
+async function leerAviso() { try { const c = await caches.open('aviso'), r = await c.match('/booking-app/__aviso'); if (!r) return; const j = await r.json(); if (await c.delete('/booking-app/__aviso') && Date.now() - j.t < 30000) irAviso(j.u); } catch (e) {} }
+const buscarAviso = () => [0, 400, 1200, 3000].forEach(ms => setTimeout(leerAviso, ms));
+const apCaja = el('div');
+function apPinta() {
+  const carta = (t, s, ...b) => apCaja.replaceChildren(el('div', { class: 'carta', style: 'text-align:left' }, el('b', {}, t), el('p', { class: 'sub', style: 'margin:4px 0 ' + (b.length ? '12px' : '0') }, s), b));
+  apCaja.replaceChildren(); if (!IPHONE) return;
+  const dire = CASA + 'reservas/', boton = (t, fn, c) => { const b = el('button', { type: 'button', class: 'btn' + (c || ''), style: 'width:100%' }, t); b.onclick = () => fn(b); return b; };
+  if (!AP.dir) return AP.sola ? carta('📲 Reservas cambió de dirección', 'Con la app nueva los avisos abren aquí mismo, sin ventanas encima. Copia el enlace, pégalo en Safari y sigue los pasos. Después borra este ícono.', boton('Copiar enlace', () => copiar(dire))) : carta('📲 Pon Reservas en tu inicio', 'Desde la dirección nueva se instala como app y recibe sus avisos.', el('a', { class: 'btn', href: dire }, 'Abrir la dirección nueva'));
+  if (!AP.sola) return carta('📲 Instala Reservas', 'En Safari toca Compartir, luego «Agregar a inicio» y «Agregar». Ábrela desde su ícono y activa los avisos.');
+  if (enBooking) return guardado('essence_solo_reservas') ? carta('Estás en Booking', 'En este celular lo que hay que aprobar llega solo a la app Reservas.', boton('Que llegue también a Booking', b => con(b, async () => { (await avisosDe()).User.removeTag('sin_aprobar'); guardado('essence_solo_reservas', null); apPinta(); }), ' dos'))
+    : carta('Estás en Booking', '¿Ya instalaste Reservas en este celular y activaste sus avisos? Tócalo para que lo que hay que aprobar llegue solo ahí y no dos veces.', boton('Sí, avísame solo en Reservas', b => con(b, async () => { (await avisosDe()).User.addTag('sin_aprobar', 'si'); guardado('essence_solo_reservas', '1'); apPinta(); }), ' dos'));
+  if (!('Notification' in window)) return carta('🔕 Este iPhone no recibe avisos', 'Actualízalo en Ajustes, General, Actualización de software.');
+  if (Notification.permission === 'granted') return;
+  if (Notification.permission === 'denied') return carta('🔕 Los avisos están apagados', 'Enciéndelos en Ajustes, Notificaciones, Reservas.');
+  carta('🔔 Activa los avisos de Reservas', 'Lo que hay que aprobar llega aquí y abre directo esta app. Los chats y las citas siguen llegando a Booking.', boton('Activar avisos', b => con(b, async () => { if (await Notification.requestPermission() !== 'granted') { apPinta(); throw new Error('No diste permiso para los avisos'); } await apuntarse(); apPinta(); }, 'Avisos activados')));
+}
+if (AP.dir && AP.sola) {
+  buscarAviso(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { buscarAviso(); apPinta(); } });
+  if (AP.mia) avisosDe().then(O => { O.Notifications.addEventListener('click', e => irAviso((e.result && e.result.url) || (e.notification && e.notification.launchURL) || '')); if (Notification.permission === 'granted') return apuntarse(); }).catch(() => {});
+}
+/** En el iPhone, Instagram y WhatsApp saltan a su app solo si el enlace es de la misma ventana */
+const abreFuera = u => { if (AP.sola) location.href = u; else window.open(u, '_blank'); };
+document.addEventListener('click', e => { const x = AP.sola && e.target.closest && e.target.closest('a[target=_blank]'); if (x && /^https:\/\/(ig\.me|wa\.me|(www\.)?instagram\.com)\//.test(x.href)) x.removeAttribute('target'); }, true);
+
 // ============ INICIO ============
 if (AL.ok && AL.cfg.on && Notification.permission === 'granted') alReloj();
-alPinta();
+alPinta(); apPinta();
 desdeAviso();
 if (!/^https?:/.test(window.API_URL || '')) $('app').replaceChildren(el('div', { class: 'pin' }, el('h1', {}, 'Falta conectar la app'), el('p', {}, 'Pega la URL del Apps Script en config.js.')));
 else if (sesion) { $('app').replaceChildren(el('div', { class: 'pin' }, 'Cargando…')); recargar().then(pintar).catch(e => { if (e.codigo !== 'SESION') entrar(e.message); }); }
