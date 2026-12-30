@@ -69,6 +69,8 @@
   .err { color:var(--mal); min-height:22px; margin:4px 0; }
   dialog { border:0; padding:0; width:min(560px,100%); max-width:100%; max-height:92dvh; margin:auto auto 0; border-radius:22px 22px 0 0; background:var(--fondo); color:inherit; } dialog::backdrop { background:#1d1d1f66; }
   @media (min-width:640px) { dialog { margin:auto; border-radius:22px; } }
+  #aprobar { width:min(520px,100%); height:100dvh; max-height:100dvh; margin:0 auto; border-radius:0; background:#fff; overflow:hidden; padding-bottom:env(safe-area-inset-bottom); } #aprobar[open] { display:flex; flex-direction:column; } #aprobar header { flex:none; margin:0; padding:calc(8px + env(safe-area-inset-top)) 8px 8px 18px; border-bottom:1px solid var(--linea); background:#fff; } #aprobar header button { width:44px; height:44px; font-size:20px; color:var(--suave); } #aprobar iframe { flex:1; width:100%; border:0; }
+  @media (min-width:640px) { #aprobar { height:min(860px,94dvh); margin:auto; border-radius:22px; } }
   dialog form { padding:18px 18px calc(18px + env(safe-area-inset-bottom)); } dialog header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; } dialog h2 { margin:0; font-size:20px; }
   .x { min-height:44px; padding:0 6px; color:var(--rosa); font-weight:500; }
   .aviso { position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translate(-50%,190px); max-width:calc(100% - 32px); width:max-content; background:#2C2426; color:#fff; padding:12px 18px; border-radius:14px; opacity:0; transition:.3s; pointer-events:none; z-index:20; } .aviso.ve { transform:translate(-50%,0); opacity:1; }
@@ -77,6 +79,7 @@
 </head>
 <body>
 <div id="app"></div>
+<dialog id="aprobar"></dialog>
 <dialog id="hoja"><form method="dialog" id="hojaF" novalidate></form><div class="aviso"></div></dialog>
 <div class="aviso" id="aviso" role="status"></div>
 <script src="config.js"></script>
@@ -142,8 +145,29 @@ function pintar() {
 const ruta = () => { const h = location.hash.slice(1); return RUTAS.includes(h) ? h : 'inicio'; };
 function ir(k) { if (ruta() === k) { pintar(); scrollTo(0, 0); } else location.hash = k; }
 /** Al volver a esta pestaña (por ejemplo, después de aprobar) se ve lo último */
+// ============ APROBAR AQUÍ MISMO ============
+const deEnlace = u => { const q = /diseno\.html\?([^#]*)/.exec(u || ''), p = q && new URLSearchParams(q[1]); return p && p.get('id') && p.get('k') ? { id: p.get('id'), k: p.get('k') } : null; };
+const deHash = () => { const q = /^#aprobar=([^.]+)\.(.+)$/.exec(location.hash); return q ? { id: decodeURIComponent(q[1]), k: decodeURIComponent(q[2]) } : null; };
+let porEnlace = false;
+/** La aprobación se abre encima del Admin. La llave del enlace alcanza: quien viene de un aviso aprueba sin poner el PIN */
+function abreAprobar(a) {
+  const h = $('aprobar'), f = el('iframe', { title: 'Aprobar', src: 'aprobar.html?id=' + encodeURIComponent(a.id) + '&k=' + encodeURIComponent(a.k) });
+  h.replaceChildren(el('header', {}, el('b', {}, 'Por aprobar'), el('button', { type: 'button', 'aria-label': 'Cerrar', on: () => h.close() }, '✕')), f); h.hecho = false; if (!h.open) h.showModal();
+}
+const abreUrl = u => { const a = deEnlace(u); if (a) { window.focus(); abreAprobar(a); } else if (u) window.open(u, '_blank'); };
+$('aprobar').addEventListener('close', () => {
+  const h = $('aprobar'); h.replaceChildren();
+  // Vino de un aviso y ya hay otro Admin abierto en la computadora: esta pestaña sobra
+  if (porEnlace && h.hecho && AL.ok && AL.cfg.on && !AL.lider) window.close();
+  porEnlace = false; if (D && sesion && ['inicio', 'disenos'].includes(ruta())) pintar();
+});
+addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.essence !== 'aprobar') return; const h = $('aprobar'); if (e.data.hecho) h.hecho = true; if (e.data.cerrar && h.open && (sesion || !e.data.solo)) h.close();          // sin PIN se queda en "¡Listo!" en vez de saltar a pedirlo
+  });
+document.addEventListener('click', e => { const x = e.target.closest && e.target.closest('a[href*="diseno.html?"]'), a = x && deEnlace(x.href); if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); abreAprobar(a); } });
+/** Entró desde un aviso */
+function desdeAviso() { const a = deHash(); if (!a) return; history.replaceState(null, '', '#disenos'); porEnlace = true; abreAprobar(a); }
 let salio = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { salio = Date.now(); return; } if (D && sesion && salio && Date.now() - salio > 2000 && !$('hoja').open && ['inicio', 'disenos'].includes(ruta())) pintar(); });
-addEventListener('hashchange', () => { if (!D || !sesion) return; if ($('hoja').open) $('hoja').close(); verSedes = false; pintar(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (deHash()) { desdeAviso(); if (D && sesion) pintar(); return; } if (!D || !sesion) return; if ($('hoja').open) $('hoja').close(); verSedes = false; pintar(); scrollTo(0, 0); });
 /** Globitos con lo que falta hacer */
 function marcar() { [['reservas', pendientes], ['disenos', D.disenos_pendientes]].forEach(([k, n]) => { const b = $('b_' + k); if (!b) return; const i = b.querySelector('i'); if (i) i.remove(); if (n) b.append(el('i', { 'aria-label': n + ' por hacer' }, n)); }); }
 const lista = (items, vacio) => items.length ? el('div', { style: 'margin-bottom:14px' }, items) : el('div', { class: 'vacio', style: 'margin-bottom:14px' }, vacio);
@@ -524,7 +548,7 @@ function alSuena(tipo) {
 function alNotifica(x) {
   try {
     const n = new Notification(x.titulo, { body: x.texto, tag: x.id, icon: 'icon-192.png', requireInteraction: x.tipo === 'aprobar' || x.tipo === 'responder', silent: !!AL.ctx && AL.ctx.state === 'running' });
-    n.onclick = () => { window.focus(); if (x.url) window.open(x.url, '_blank'); n.close(); };
+    n.onclick = () => { window.focus(); abreUrl(x.url); n.close(); };
   } catch (e) {}
 }
 /** Recordatorios que se repiten solos: suenan, pero no tapan la pantalla */
@@ -546,7 +570,7 @@ function alCartel(l, abre) {
 function alGrande(l, ventana) {
   AL.carteles = AL.carteles.filter(x => Date.now() < x.hasta); l = l.map(x => Object.assign({}, x, { hasta: Date.now() + 12e3 })).concat(AL.carteles); AL.carteles = l;
   if (AL.quita) AL.quita();
-  const abre = x => { if (x.url) window.open(x.url, '_blank'); AL.carteles = []; if (AL.quita) AL.quita(); };
+  const abre = x => { AL.carteles = []; if (AL.quita) AL.quita(); abreUrl(x.url); };
   let w = null;
   if (ventana || document.hidden || !document.hasFocus()) {
     try { w = window.open('', '_blank', 'popup=yes,left=' + (screen.availLeft || 0) + ',top=' + (screen.availTop || 0) + ',width=' + screen.availWidth + ',height=' + screen.availHeight); } catch (e) {}
@@ -582,7 +606,7 @@ function alLlega(l) {
   alPinta();
 }
 async function alMira() {
-  if (!AL.cfg.on || !sesion || AL.pidiendo) return;
+  if (!AL.cfg.on || !sesion || AL.pidiendo || !AL.lider) return;
   AL.pidiendo = true;
   try {
     const r = await adm('pulso'); AL.mal = 0; AL.fallan = r.fallan || [];
@@ -598,6 +622,8 @@ async function alMira() {
 /** El reloj va aparte: el navegador frena los de las pestañas que no se ven */
 function alReloj() {
   if (AL.reloj) return;
+  // Con dos Admin abiertos suena uno solo; si se cierra ese, sigue el otro
+  if (navigator.locks) navigator.locks.request('essence-alertas', () => { AL.lider = true; return new Promise(() => {}); }).catch(() => { AL.lider = true; }); else AL.lider = true;
   const cada = () => { const h = new Date().getHours(); return h >= 8 && h < 22 ? 25 : 60; }; let n = 0;
   const tic = () => { n += 5; if (n >= cada()) { n = 0; alMira(); } };
   try { AL.reloj = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),5000)'], { type: 'text/javascript' }))); AL.reloj.onmessage = tic; } catch (e) { AL.reloj = setInterval(tic, 5000); }
@@ -632,6 +658,7 @@ function alPinta() {
 // ============ INICIO ============
 if (AL.ok && AL.cfg.on && Notification.permission === 'granted') alReloj();
 alPinta();
+desdeAviso();
 if (!/^https?:/.test(window.API_URL || '')) $('app').replaceChildren(el('div', { class: 'pin' }, el('h1', {}, 'Falta conectar la app'), el('p', {}, 'Pega la URL del Apps Script en config.js.')));
 else if (sesion) { $('app').replaceChildren(el('div', { class: 'pin' }, 'Cargando…')); recargar().then(pintar).catch(e => { if (e.codigo !== 'SESION') entrar(e.message); }); }
 else entrar();
