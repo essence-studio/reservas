@@ -265,6 +265,10 @@ if (/^(miraflores|surco)$/.test(sedeLink)) ls.set('sede', { id: sedeLink, t: Dat
 e.sedeMora = /^(miraflores|surco)$/.test(sedeLink) ? sedeLink : sedeG && Date.now() - sedeG.t < 7200000 ? sedeG.id : '';
 // Viene con una amiga (?p=2 si ya se lo dijo a Mora): cada una con sus servicios, a la misma hora o una después de la otra
 e.amiga = link.get('p') === '2' ? { nombre: '', contacto: '', sel: [], seguidas: false } : null;
+// La cita es para otra persona (?otra=1&para=tu mamá): va con el nombre y el celular de ella; el Instagram sigue siendo el de quien reserva
+if (link.get('otra') === '1') ls.set('otra', { para: limpiarNombre(link.get('para')).slice(0, 20).toLowerCase(), t: Date.now() }); else if (link.has('ig') && link.get('d') !== '1') ls.set('otra', null);
+{ const o = ls.get('otra'); e.otra = !!o && Date.now() - o.t < (link.get('d') === '1' ? 86400000 : 7200000); e.para = e.otra ? o.para : ''; }
+if (e.otra) { e.nombre = ''; e.telefono = ''; e.amiga = null; }
 e.cab = null;                                                  // cabello: lo que cotizó Mari
 e.dis = null;                                                  // null = sin responder · '' = básico incluido · 'mari' = el que aprobó Mari
 let fotos = ls.get('fotos') || {};
@@ -320,7 +324,7 @@ function reconocer() {
   if (!igOk(ig)) { e.nueva = false; quienIg = ''; return (quien = Promise.resolve()); }
   if (quienIg === ig) return quien;
   quienIg = ig;
-  quien = api('clienta', { ig }, true).then(r => { if (quienIg !== ig) return; e.nueva = r.nueva; e.vista = ig; e.dm = r.diseno && r.diseno.estado !== 'CONSULTA' ? r.diseno : null; e.cab = r.cabello || null; if (r.nombre && !e.nombre) e.nombre = r.nombre; })
+  quien = api('clienta', { ig }, true).then(r => { if (quienIg !== ig) return; e.nueva = r.nueva && !e.otra; e.vista = ig; e.dm = r.diseno && r.diseno.estado !== 'CONSULTA' ? r.diseno : null; e.cab = r.cabello || null; if (r.nombre && !e.nombre && !e.otra) e.nombre = r.nombre; })
     .catch(err => { quienIg = ''; if (err.codigo === 'RED') throw err; e.nueva = false; });
   quien.catch(() => {});
   return quien;
@@ -406,9 +410,9 @@ PANTALLAS.sede = () => {
   const marcada = [e.sede, e.sedeMora].find(id => id && cfg.sedes.some(s => s.id === id)) || '';
   return [
     el('div', { class: 'marca' }, el('b', {}, 'Essence Studio'), el('span', {}, 'Miraflores y Surco, Lima')),
-    viva && el('button', { class: 'op pack', on: () => { e.reserva = g; ir('fin'); refrescar(); } }, el('div', { class: 'cuerpo' }, el('b', {}, g.estado === 'PENDIENTE' ? 'Tu cita en revisión' : 'Tu próxima cita'), el('small', {}, diaCorto(lima(g.inicio).fecha) + ', ' + hora(lima(g.inicio).min) + ' · ' + nombreSede(g.sede)))),
+    viva && el('button', { class: 'op pack', on: () => { e.reserva = g; ir('fin'); refrescar(); } }, el('div', { class: 'cuerpo' }, el('b', {}, g.otra ? 'La cita de ' + g.nombre.split(' ')[0] : g.estado === 'PENDIENTE' ? 'Tu cita en revisión' : 'Tu próxima cita'), el('small', {}, diaCorto(lima(g.inicio).fecha) + ', ' + hora(lima(g.inicio).min) + ' · ' + nombreSede(g.sede)))),
     saludo(),
-    el('h1', {}, '¿En qué sede te atendemos?'),
+    el('h1', {}, e.otra ? '¿En qué sede la atendemos?' : '¿En qué sede te atendemos?'),
     el('p', { class: 'bajada' }, marcada ? 'Dejamos marcada ' + nombreSede(marcada) + '. Si prefieres la otra, tócala.' : 'Elige la que te quede más cerca.'),
     cfg.sedes.map(s => el('button', { class: 'op sede' + (s.id === marcada ? ' marcada' : ''), 'aria-pressed': String(s.id === marcada), on: ev => elegir(ev.currentTarget, () => irSede(s.id)) }, el('div', { class: 'cuerpo' }, el('b', {}, s.nombre), s.direccion && el('small', {}, s.direccion), s.referencia && el('small', { style: 'color:var(--rosa-hondo)' }, 'Ref. ' + s.referencia)),
       s.id === marcada && el('span', { class: 'marca-ok', 'aria-hidden': 'true' }, svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>')))),
@@ -420,6 +424,7 @@ function irSede(id, quedarse) {
   e.sede = id; e.sedeMora = id; e.sinIg = false; ls.set('sede', { id, t: Date.now() }); if (quedarse) ir('servicio'); else sigue();
 }
 function saludo() {
+  if (e.otra) return el('div', { class: 'saludo' }, el('div', {}, el('b', {}, 'Cita para ' + (e.para || 'otra persona')), el('small', {}, 'Va con su nombre y su celular')), el('button', { on: () => { ls.set('otra', null); e.otra = false; e.para = ''; quienIg = ''; e.nombre = yo.nombre || ''; e.telefono = yo.telefono || ''; reconocer().then(repintarSede, repintarSede); } }, 'Es para mí'));
   if (!igOk(e.ig)) return null;
   const n = limpiarNombre(e.nombre).split(' ')[0], coma = n ? ', ' + may(n.toLowerCase()) : '';
   const t = e.vista !== limpiarIg(e.ig) ? 'Hola' + coma : e.nueva ? '¡Bienvenida' + coma + '!' : '¡Qué gusto verte otra vez' + coma + '!';
@@ -470,19 +475,21 @@ function libre(b) { b.disabled = false; b.textContent = b.dataset.t; }
 
 /** Manos (packs y promos con rubber, acrílicas o gel incluidos) y pies: se hace una sola cosa en cada parte. Retiros, parches y diseños sí se suman. */
 const parteDe = s => /retiro|parche|reconstrucci/i.test(s.nombre) || s.nivel ? '' : s.solo_nuevas || (/^mano/i.test(s.categoria) && s.duracion >= 45) || (!s.nivel && /^promo/i.test(s.categoria) && /rubber|acr[ií]lic|\bgel\b/i.test(s.nombre)) ? 'manos' : /^pie/i.test(s.categoria) && s.duracion >= 30 && !s.desde ? 'pies' : '';
+/** Las promos de manos y pies ocupan las dos partes */
+const partesDe = s => (/^manos y pies/i.test(s.nombre) ? ['manos', 'pies'] : [parteDe(s)].filter(Boolean)), choca = (a, b) => partesDe(a).some(p => partesDe(b).includes(p));
 const trae = (s, re) => re.test(s.nombre) && /\+/.test(s.nombre) || /^pack premium/i.test(s.nombre), LIF = /lifting/i, LAM = /laminado/i;
 /** Agrega un servicio: cambia el que ya había en esa parte y no cobra dos veces lo que ya viene incluido */
 function sumar(sel, s) {
-  const l = sel.map(id => cfg.servicios.find(x => x.id === id)).filter(Boolean), parte = parteDe(s), suelto = x => !/\+/.test(x.nombre) && !x.solo_nuevas, re = suelto(s) ? [LIF, LAM].find(r => new RegExp('^' + r.source, 'i').test(s.nombre)) : null;
+  const l = sel.map(id => cfg.servicios.find(x => x.id === id)).filter(Boolean), suelto = x => !/\+/.test(x.nombre) && !x.solo_nuevas, re = suelto(s) ? [LIF, LAM].find(r => new RegExp('^' + r.source, 'i').test(s.nombre)) : null;
   const ya = re && l.find(x => trae(x, re));
   if (ya) { aviso('Ya viene incluido en ' + ya.nombre); return sel; }
-  const fuera = l.filter(x => (parte && parteDe(x) === parte) || (!suelto(s) && suelto(x) && [LIF, LAM].some(r => new RegExp('^' + r.source, 'i').test(x.nombre) && trae(s, r))));
-  const antes = fuera.filter(x => parteDe(x) === parte && parte);
+  const fuera = l.filter(x => choca(x, s) || (!suelto(s) && suelto(x) && [LIF, LAM].some(r => new RegExp('^' + r.source, 'i').test(x.nombre) && trae(s, r))));
+  const antes = fuera.filter(x => choca(x, s));
   if (antes.length) aviso('Cambiamos ' + antes.map(x => x.nombre).join(' y ') + ' por ' + s.nombre);
   return sel.filter(id => !fuera.some(x => x.id === id)).concat(s.id);
 }
 /** Si por el enlace llegaron dos de la misma parte, vale la última */
-const unaPorParte = sel => sel.filter((id, i) => { const s = cfg.servicios.find(x => x.id === id), p = s && parteDe(s); return !p || !sel.slice(i + 1).some(o => { const y = cfg.servicios.find(x => x.id === o); return y && parteDe(y) === p; }); });
+const unaPorParte = sel => sel.filter((id, i) => { const s = cfg.servicios.find(x => x.id === id); return !s || !sel.slice(i + 1).some(o => { const y = cfg.servicios.find(x => x.id === o); return y && choca(y, s); }); });
 
 // Íconos de las categorías, dibujados para Essence
 const TRAZO = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"', LLENO = 'fill="#E9A9B4" stroke="currentColor" stroke-width="2" stroke-linejoin="round"';
@@ -500,13 +507,13 @@ const icono = n => el('span', { class: 'ico', 'aria-hidden': 'true' }, svg('<svg
 
 PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 'Cargando servicios', () => {
   const aqui = s => deSede(s) && (!susSedes(s).length || susSedes(s).includes(e.sede));
-  const packs = cfg.servicios.filter(s => s.solo_nuevas && e.nueva && aqui(s)), otros = cfg.servicios.filter(s => !s.nivel && aqui(s) && !s.solo_nuevas && !(s.solo_antiguas && e.nueva) && (!e.nueva || cfg.nuevas_ven_todo || !packs.length || cotizado(s)));
+  const packs = cfg.servicios.filter(s => s.solo_nuevas && (e.nueva || e.otra) && aqui(s)), otros = cfg.servicios.filter(s => !s.nivel && aqui(s) && !s.solo_nuevas && !(s.solo_antiguas && e.nueva) && (!e.nueva || cfg.nuevas_ven_todo || !packs.length || cotizado(s)));
   const todos = [...packs, ...otros], palomita = () => { const m = el('span', { class: 'marca-ok', 'aria-hidden': 'true' }); m.append(svg('<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 7.5 3 3 6-7"/></svg>')); m.style.flex = 'none'; return m; };
   separarDiseno();
   // Lo que pidió y no se hace en esta sede: se le avisa y, si cambia de sede, vuelve a salir marcado
   const quiere = [...new Set(e.sel.concat(e.fuera || []))].map(id => cfg.servicios.find(s => s.id === id)).filter(Boolean);
   e.sel = quiere.filter(aqui).map(s => s.id); e.fuera = quiere.filter(s => !aqui(s)).map(s => s.id);
-  const otraSede = quiere.filter(s => !aqui(s) && (!s.solo_nuevas || e.nueva)), destino = (cfg.sedes.find(x => x.id !== e.sede && otraSede.every(s => susSedes(s).includes(x.id))) || {}).id;
+  const otraSede = quiere.filter(s => !aqui(s) && (!s.solo_nuevas || e.nueva || e.otra)), destino = (cfg.sedes.find(x => x.id !== e.sede && otraSede.every(s => susSedes(s).includes(x.id))) || {}).id;
   const nota = otraSede.length ? el('div', { class: 'guia', style: 'margin-bottom:18px', role: 'status' }, el('b', {}, otraSede.map(s => s.nombre).join(' y ') + (otraSede.length > 1 ? ' no se hacen en ' : ' no se hace en ') + nombreSede(e.sede)),
     destino ? 'Lo hacemos en ' + nombreSede(destino) + '.' : 'Elige otra sede.', destino && el('button', { class: 'btn', on: () => { e.deMora = e.deMora || !!e.eraMora; irSede(destino, true); } }, 'Cambiar a ' + nombreSede(destino))) : null;
   // Cabello: primero Mari pone precio y tiempo. Lo que aprobó se marca o se quita junto.
@@ -599,9 +606,9 @@ PANTALLAS.servicio = () => conDatos(() => Promise.all([cfgLista, reconocer()]), 
     return g;
   });
   refrescarSel();
-  return [nota, pideCab, e.deMora ? [el('h1', {}, 'Confirma tus servicios'), el('p', { class: 'bajada' }, 'Esto es lo que nos pediste por Instagram. Quita o agrega lo que quieras.'), pedido] : [el('h1', {}, '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Puedes elegir más de un servicio.')],
-    solaOCon(),
-    packs.length ? [el('h2', {}, 'Solo en tu primera visita'), packs.map(op)] : null, e.deMora || packs.length ? el('h2', {}, e.deMora ? 'Agregar algo más' : 'Todos los servicios') : null, grupos, barra];
+  return [nota, pideCab, e.deMora ? [el('h1', {}, 'Confirma tus servicios'), el('p', { class: 'bajada' }, 'Esto es lo que nos pediste por Instagram. Quita o agrega lo que quieras.'), pedido] : [el('h1', {}, e.otra ? '¿Qué se va a hacer?' : '¿Qué te hacemos?'), el('p', { class: 'bajada' }, 'Puedes elegir más de un servicio.')],
+    !e.otra && solaOCon(),
+    packs.length ? [el('h2', {}, e.otra ? 'Solo si es su primera visita' : 'Solo en tu primera visita'), packs.map(op)] : null, e.deMora || packs.length ? el('h2', {}, e.deMora ? 'Agregar algo más' : 'Todos los servicios') : null, grupos, barra];
 });
 
 const DIB = {
@@ -711,24 +718,24 @@ PANTALLAS.hora = () => conDatos(() => pedirDispo(), 'Buscando horarios', d => {
 PANTALLAS.datos = () => {
   const s = total(), b = el('button', { class: 'btn', type: 'submit' }, s.adelanto ? 'Continuar al adelanto' : 'Confirmar mi cita');
   return el('form', { style: 'display:contents', noValidate: true, onsubmit: ev => { ev.preventDefault(); reservar(b); } },
-    el('h1', {}, 'Tus datos'),
+    el('h1', {}, e.otra ? 'Datos de ' + (e.para || 'la persona que viene') : 'Tus datos'),
     el('p', { class: 'bajada' }, s.adelanto ? 'Para confirmar pedimos un adelanto de ' + soles(s.adelanto) + (e.amiga && e.amiga.sel.length ? ' por las dos' : '') + ', se descuenta del total. Si no puedes venir, el adelanto no se devuelve.' : 'Con esto queda lista tu cita.'),
-    el('label', {}, 'Nombre y apellido', el('input', { type: 'text', id: 'nom', name: 'name', value: limpiarNombre(e.nombre), placeholder: 'Como te llamas', autocomplete: 'name', autocapitalize: 'words', maxLength: 50 })),
-    el('label', {}, 'Celular', campoTel()),
-    bloqueIg(),
+    el('label', {}, e.otra ? 'Su nombre y apellido' : 'Nombre y apellido', el('input', { type: 'text', id: 'nom', name: 'name', value: limpiarNombre(e.nombre), placeholder: e.otra ? 'Cómo se llama' : 'Como te llamas', autocomplete: e.otra ? 'off' : 'name', autocapitalize: 'words', maxLength: 50 })),
+    el('label', {}, e.otra ? 'Su celular' : 'Celular', campoTel()),
+    e.otra && igOk(e.ig) ? el('div', { class: 'ficha' }, el('div', {}, el('span', {}, 'La confirmación te llega a'), el('b', {}, '@' + limpiarIg(e.ig))), el('input', { type: 'hidden', id: 'ig', value: e.ig })) : bloqueIg(),
     el('p', { class: 'error', id: 'err', role: 'alert' }),
     el('div', { class: 'pie' }, b));
 };
 async function reservar(b) {
   e.nombre = $('nom').value.trim();
-  if (e.nombre.length < 2) { $('err').textContent = 'Escribe tu nombre.'; $('nom').focus(); return; }
+  if (e.nombre.length < 2) { $('err').textContent = e.otra ? 'Escribe su nombre.' : 'Escribe tu nombre.'; $('nom').focus(); return; }
   if (!leerContacto()) return;
-  ls.set('yo', { nombre: e.nombre, telefono: e.telefono, ig: e.ig });
+  if (!e.otra) ls.set('yo', { nombre: e.nombre, telefono: e.telefono, ig: e.ig });
   $('err').textContent = '';
   ocupado(b, 'Reservando');
   try {
-    const r = await api('reservar', { sede: e.sede, servicio: e.sel.join(','), diseno: disId(), cabello: cabId(), manicurista: e.man ? e.man.id : '', fecha: e.fecha, hora: e.hora, nombre: e.nombre, telefono: e.telefono, ig: e.ig, primera: e.nueva, idem: e.idem, ...paraApi() }, true, 45000);
-    guardar(r.reserva); ls.set('sel', null);
+    const r = await api('reservar', { sede: e.sede, servicio: e.sel.join(','), diseno: disId(), cabello: cabId(), manicurista: e.man ? e.man.id : '', fecha: e.fecha, hora: e.hora, nombre: e.nombre, telefono: e.telefono, ig: e.ig, primera: e.nueva || e.otra, otra: e.otra, idem: e.idem, ...paraApi() }, true, 45000);
+    guardar(r.reserva); ls.set('sel', null); ls.set('otra', null);
     ir(e.reserva.estado === 'RETENIDA' ? 'pago' : 'fin');
   } catch (err) {
     if (err.codigo === 'OCUPADO') { aviso(err.message); e.hora = null; pedirDispo(true); return ir('hora', true); }
@@ -736,13 +743,13 @@ async function reservar(b) {
     if (err.codigo === 'SEDE_SERVICIO') { aviso(err.message); await cargarCfg().catch(() => {}); return ir('servicio', true); }
     if (err.codigo === 'COTIZAR') { aviso(err.message); quienIg = ''; e.cab = null; e.servicio = null; return ir('servicio', true); }
     if (err.codigo === 'DISENO') { aviso(err.message); quienIg = ''; e.dm = null; e.dis = null; return ir('diseno', true); }
-    if (err.codigo === 'NO_NUEVA') { aviso(err.message); e.nueva = false; e.servicio = null; e.deMora = false; return ir('servicio', true); }
+    if (err.codigo === 'NO_NUEVA' && !e.otra) { aviso(err.message); e.nueva = false; e.servicio = null; e.deMora = false; return ir('servicio', true); }
     libre(b); $('err').textContent = err.message;
   }
 }
 function guardar(r) {
   const token = r.token || (e.reserva && e.reserva.token);
-  e.reserva = Object.assign({}, r, { token, desfase: Date.now() - r.ahora });
+  e.reserva = Object.assign({}, r, { token, desfase: Date.now() - r.ahora, otra: !!e.otra || !!(e.reserva && e.reserva.otra) });
   ls.set('reserva', e.reserva);
 }
 function soltar() {
@@ -963,7 +970,7 @@ function refrescar() {
 }
 function nueva() {
   e.reserva = null;
-  Object.assign(e, { sel: [], fuera: [], dis: null, deMora: false, eraMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '', amiga: null });
+  Object.assign(e, { sel: [], fuera: [], dis: null, deMora: false, eraMora: false, sede: '', servicio: null, man: null, fecha: '', hora: null, idem: '', amiga: null, otra: false, para: '' });
   ir('sede', true);
 }
 
