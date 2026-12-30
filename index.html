@@ -163,6 +163,7 @@
   .aviso { z-index:9; position:fixed; left:50%; bottom:calc(100px + env(safe-area-inset-bottom)); transform:translate(-50%,200px); width:max-content; max-width:calc(100% - 40px); padding:13px 20px; border-radius:16px; background:#2C2426; color:#fff; font-size:15px; text-align:center; opacity:0; transition:.35s; pointer-events:none; }
   .aviso.ve { transform:translate(-50%,0); opacity:1; }
   @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+.puntual{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:#FBEFF1;color:#7A2F40;font-size:15px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -720,6 +721,7 @@ PANTALLAS.datos = () => {
   return el('form', { style: 'display:contents', noValidate: true, onsubmit: ev => { ev.preventDefault(); reservar(b); } },
     el('h1', {}, e.otra ? 'Datos de ' + (e.para || 'la persona que viene') : 'Tus datos'),
     el('p', { class: 'bajada' }, s.adelanto ? 'Para confirmar pedimos un adelanto de ' + soles(s.adelanto) + (e.amiga && e.amiga.sel.length ? ' por las dos' : '') + ', se descuenta del total. Si no puedes venir, el adelanto no se devuelve.' : 'Con esto queda lista tu cita.'),
+    cfg.aviso && el('p', { class: 'puntual' }, cfg.aviso),
     el('label', {}, e.otra ? 'Su nombre y apellido' : 'Nombre y apellido', el('input', { type: 'text', id: 'nom', name: 'name', value: limpiarNombre(e.nombre), placeholder: e.otra ? 'Cómo se llama' : 'Como te llamas', autocomplete: e.otra ? 'off' : 'name', autocapitalize: 'words', maxLength: 50 })),
     el('label', {}, e.otra ? 'Su celular' : 'Celular', campoTel()),
     e.otra && igOk(e.ig) ? el('div', { class: 'ficha' }, el('div', {}, el('span', {}, 'La confirmación te llega a'), el('b', {}, '@' + limpiarIg(e.ig))), el('input', { type: 'hidden', id: 'ig', value: e.ig })) : bloqueIg(),
@@ -806,6 +808,7 @@ PANTALLAS.pago = () => {
     relojito, otra,
     el('div', { class: 'monto' }, el('h1', { style: 'font-size:17px;letter-spacing:0;font-weight:600' }, 'Adelanto para confirmar'), el('b', { class: 'num' }, soles(r.adelanto))),
     el('p', { class: 'nota', style: 'text-align:center;margin-top:-6px' }, 'Se descuenta del total. Si no puedes venir, el adelanto no se devuelve.'),
+    cfg.aviso && el('p', { class: 'puntual' }, cfg.aviso),
     cuentas.map(cuenta),
     r.precio > r.adelanto && el('label', { style: 'display:flex;align-items:center;gap:12px;min-height:44px' }, el('input', { type: 'checkbox', id: 'total', style: 'width:24px;height:24px;margin:0;flex:none;accent-color:#B4586B' }), 'Pagué el total: ' + soles(r.precio)),
     subir, el('div', { class: 'fijo' }, el('p', { class: 'error', id: 'err', role: 'alert' }), b)
@@ -917,6 +920,7 @@ PANTALLAS.fin = () => {
       el('div', {}, el('span', {}, 'Servicio'), el('b', {}, r.servicio)),
       el('div', {}, el('span', {}, 'Manicurista'), el('b', {}, r.manicurista))]),
       r.pagado ? el('div', {}, el('span', {}, 'Adelanto'), el('b', {}, r.pagado === 'total' ? 'Pagado completo' : soles(r.pagado) + (r.precio > r.pagado ? ', te falta ' + soles(r.precio - r.pagado) : ''))) : null),
+    !r.sin_lugar && cfg.aviso && el('p', { class: 'puntual' }, cfg.aviso),
     el('div', { class: 'pie' },
       !pend && botonCalendario(r),
       contacto(texto),
