@@ -208,7 +208,7 @@ VISTAS.inicio = () => {
   const cargar = () => { const y = ++turno; adm('dia', { fecha: verDia }).then(r => { if (y !== turno || tab !== 'inicio') return; datos = r; pintarTareas(r); pintarAgenda(); }).catch(e => { if (y === turno && tab === 'inicio') { tareas.replaceChildren(el('div', { class: 'vacio' }, e.message, el('div', { style: 'margin-top:12px' }, el('button', { class: 'btn dos', on: cargar }, 'Reintentar')))); } }); };
   const acc = (k, t, on) => el('button', { on }, ic(k), t);
   pintarAgenda(); cargar();
-  return [el('h1', {}, 'Hola 👋'), el('p', { class: 'sub' }, 'Hoy es ' + largo(hoy)), tareas, el('h2', {}, 'Hacer rápido'), el('div', { class: 'acc' }, acc('enlace', 'Enviar enlace a una clienta', () => hojaVer('Enlace para una clienta', [enlace()])), acc('bloqueos', 'Cerrar un día o unas horas', () => fBloq({ desde: verDia, hasta: verDia })), acc('horarios', 'Cambiar el horario de un día', () => fEsp({ fecha: '', abre: '10:00', cierra: '17:00' })), acc('buscar', 'Buscar una clienta', () => ir('clientas'))), agenda];
+  return [el('h1', {}, 'Hola 👋'), el('p', { class: 'sub' }, 'Hoy es ' + largo(hoy)), alCaja, tareas, el('h2', {}, 'Hacer rápido'), el('div', { class: 'acc' }, acc('enlace', 'Enviar enlace a una clienta', () => hojaVer('Enlace para una clienta', [enlace()])), acc('bloqueos', 'Cerrar un día o unas horas', () => fBloq({ desde: verDia, hasta: verDia })), acc('horarios', 'Cambiar el horario de un día', () => fEsp({ fecha: '', abre: '10:00', cierra: '17:00' })), acc('buscar', 'Buscar una clienta', () => ir('clientas'))), agenda];
 };
 VISTAS.mas = () => {
   const act = D.manicuristas.filter(m => si(m.activa)).length, vis = D.servicios.filter(s => si(s.visible)).length, hoy = aISO(enLima()), bl = D.bloqueos.filter(b => !b.hasta || b.hasta >= hoy).length + (D.turnos || []).filter(t => t.abre).length;
@@ -505,7 +505,87 @@ VISTAS.salon = () => {
   ];
 };
 
+// ============ ALERTAS EN LA COMPUTADORA ============
+// Con esta página abierta (aunque esté en otra pestaña o minimizada) suena y sale la notificación de macOS
+const AL_TIPOS = { reserva: ['Reservas nuevas', 'Citas que entran por la web y cambios'], aprobar: ['Por aprobar', 'Diseños, cabello y pagos'], responder: ['Mora necesita que respondas', 'Lo que Mora no pudo contestar'], mensaje: ['Todos los mensajes de Instagram', 'Cada vez que escribe una clienta, aunque Mora le conteste'] };
+const AL = { ok: 'Notification' in window && matchMedia('(pointer:fine)').matches && !/iPhone|iPad|Android/.test(navigator.userAgent), cfg: Object.assign({ on: false, vol: 0.8, reserva: true, aprobar: true, responder: true, mensaje: true }, (() => { try { return JSON.parse(localStorage.getItem('essence_alertas') || '{}'); } catch (e) { return {}; } })()), visto: (() => { try { return JSON.parse(localStorage.getItem('essence_alertas_visto') || '[]'); } catch (e) { return []; } })(), ctx: null, reloj: null, ultimos: [], sinVer: 0, mal: 0, desde: 0, fallan: [], pidiendo: false, titulo: document.title };
+const alGuarda = () => { try { localStorage.setItem('essence_alertas', JSON.stringify(AL.cfg)); localStorage.setItem('essence_alertas_visto', JSON.stringify(AL.visto.slice(-300))); } catch (e) {} };
+const alTipo = a => /por aprobar|por revisar|falta aprobar|sigue esperando|qued[oó] de anoche|abono|captura|elegir qui[eé]n/i.test(a.titulo) ? 'aprobar' : /reserva web|agreg[oó] algo|se liber[oó]|cancel|cambi[oó]/i.test(a.titulo) ? 'reserva' : 'responder';
+function alSuena(tipo) {
+  try {
+    AL.ctx = AL.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (AL.ctx.state !== 'running') { AL.ctx.resume(); }
+    const N = { reserva: [[659, 0], [880, .16], [1319, .32]], aprobar: [[880, 0], [1175, .18], [880, .5], [1175, .68]], responder: [[988, 0], [740, .2], [988, .4]], mensaje: [[1047, 0], [1319, .1]] }[tipo] || [[880, 0]], t0 = AL.ctx.currentTime + .03;
+    N.forEach(([f, d]) => { const o = AL.ctx.createOscillator(), g = AL.ctx.createGain(), v = AL.cfg.vol * (tipo === 'mensaje' ? .35 : .7); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t0 + d); g.gain.linearRampToValueAtTime(v, t0 + d + .012); g.gain.exponentialRampToValueAtTime(.001, t0 + d + (tipo === 'mensaje' ? .28 : .55)); o.connect(g).connect(AL.ctx.destination); o.start(t0 + d); o.stop(t0 + d + .6); });
+  } catch (e) {}
+}
+function alNotifica(x) {
+  try {
+    const n = new Notification(x.titulo, { body: x.texto, tag: x.id, icon: 'icon-192.png', requireInteraction: x.tipo === 'aprobar' || x.tipo === 'responder', silent: !!AL.ctx && AL.ctx.state === 'running' });
+    n.onclick = () => { window.focus(); if (x.url) window.open(x.url, '_blank'); n.close(); };
+  } catch (e) {}
+}
+function alLlega(l) {
+  if (!l.length) return;
+  const orden = ['aprobar', 'responder', 'reserva', 'mensaje'], tipo = orden.find(t => l.some(x => x.tipo === t));
+  AL.ultimos = l.concat(AL.ultimos).sort((a, b) => b.t - a.t); AL.ultimos = AL.ultimos.filter(x => x.tipo !== 'mensaje').slice(0, 5).concat(AL.ultimos.filter(x => x.tipo === 'mensaje').slice(0, 3)).sort((a, b) => b.t - a.t);          // los mensajes no tapan lo que hay que hacer
+  const ms = l.filter(x => x.tipo === 'mensaje'); l.filter(x => x.tipo !== 'mensaje').forEach(alNotifica);
+  if (ms.length > 3) alNotifica({ id: 'varios' + Date.now(), titulo: '💬 ' + ms.length + ' mensajes nuevos', texto: ms.slice(0, 5).map(x => x.quien).join(', '), url: 'https://www.instagram.com/direct/inbox/', tipo: 'mensaje' }); else ms.forEach(alNotifica);
+  alSuena(tipo);
+  if (document.hidden || !document.hasFocus()) { AL.sinVer += l.length; document.title = '(' + AL.sinVer + ') ' + AL.titulo; }
+  aviso(l.length > 1 ? l.length + ' alertas nuevas' : l[0].titulo);
+  if (l.some(x => x.tipo !== 'mensaje') && !$('hoja').open) recargar().then(() => { if (ruta() === 'inicio' && !$('hoja').open) pintar(); else marcar(); }).catch(() => {});
+  alPinta();
+}
+async function alMira() {
+  if (!AL.cfg.on || !sesion || AL.pidiendo) return;
+  AL.pidiendo = true;
+  try {
+    const r = await adm('pulso'); AL.mal = 0; AL.fallan = r.fallan || [];
+    const corte = AL.desde || r.ahora - 5 * 6e4, l = []; AL.desde = AL.desde || corte;          // al abrir la página solo cuenta lo de los últimos 5 minutos
+    (r.avisos || []).forEach(a => { const tipo = alTipo(a); if (a.t < corte || AL.visto.includes(a.id)) return; AL.visto.push(a.id); if (AL.cfg[tipo]) l.push({ id: a.id, t: a.t, tipo, titulo: a.titulo, texto: a.texto, url: a.url }); });
+    (r.mensajes || []).forEach(m => { const id = m.sid + '_' + m.t; if (m.t < corte || AL.visto.includes(id)) return; AL.visto.push(id); if (AL.cfg.mensaje) l.push({ id, t: m.t, tipo: 'mensaje', quien: m.nombre || '@' + m.ig, titulo: '💬 ' + (m.nombre || 'Mensaje nuevo') + (m.ig ? ' (@' + m.ig + ')' : ''), texto: m.texto || 'Mandó una foto o un audio', url: m.ig ? 'https://ig.me/m/' + m.ig : 'https://www.instagram.com/direct/inbox/' }); });
+    alGuarda(); alLlega(l);
+  } catch (e) {
+    AL.mal++;
+    if (e.codigo === 'SESION') { alNotifica({ id: 'sesion', titulo: 'Vuelve a entrar al Admin', texto: 'Pon tu PIN para seguir recibiendo las alertas.', tipo: 'aprobar' }); alSuena('responder'); }
+  } finally { AL.pidiendo = false; alPinta(); }
+}
+/** El reloj va aparte: el navegador frena los de las pestañas que no se ven */
+function alReloj() {
+  if (AL.reloj) return;
+  const cada = () => { const h = new Date().getHours(); return h >= 8 && h < 22 ? 25 : 60; }; let n = 0;
+  const tic = () => { n += 5; if (n >= cada()) { n = 0; alMira(); } };
+  try { AL.reloj = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),5000)'], { type: 'text/javascript' }))); AL.reloj.onmessage = tic; } catch (e) { AL.reloj = setInterval(tic, 5000); }
+  addEventListener('focus', () => { AL.sinVer = 0; document.title = AL.titulo; }); addEventListener('online', alMira);
+  addEventListener('pointerdown', () => { if (AL.ctx && AL.ctx.state !== 'running') AL.ctx.resume().then(alPinta).catch(() => {}); });
+  try { AL.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  alMira();
+}
+async function alActiva() {
+  AL.ctx = AL.ctx || new (window.AudioContext || window.webkitAudioContext)(); AL.ctx.resume();
+  const p = await Notification.requestPermission();
+  if (p !== 'granted') { aviso('Permite las notificaciones de este sitio en el candado de la barra de direcciones'); return alPinta(); }
+  AL.cfg.on = true; alGuarda(); alReloj(); alPrueba(); alPinta();
+}
+function alPrueba() { alSuena('reserva'); alNotifica({ id: 'prueba' + Date.now(), titulo: '🔔 Alertas encendidas', texto: 'Así te avisará el Admin mientras esta página esté abierta.', tipo: 'reserva' }); }
+const alCaja = el('div'), HORA_AL = t => new Date(t).toLocaleTimeString('es-PE', { hour: 'numeric', minute: '2-digit' });
+function alPinta() {
+  if (!AL.ok) return;
+  const c = AL.cfg, perm = Notification.permission, mudo = c.on && AL.ctx && AL.ctx.state !== 'running';
+  if (!c.on || perm !== 'granted') return alCaja.replaceChildren(el('div', { class: 'carta', style: 'display:flex;align-items:center;gap:14px;flex-wrap:wrap' }, el('div', { style: 'flex:1;min-width:220px' }, el('b', {}, '🔔 Alertas en esta computadora'), el('p', { class: 'sub', style: 'margin:4px 0 0' }, perm === 'denied' ? 'Este sitio tiene las notificaciones bloqueadas. Toca el ícono a la izquierda de la dirección, permite Notificaciones y recarga la página.' : 'Suena y sale una notificación cuando entra una reserva, algo por aprobar o un mensaje.')), perm !== 'denied' && el('button', { class: 'btn', on: alActiva }, 'Activar alertas')));
+  const abierto = alCaja.querySelector('details') && alCaja.querySelector('details').open, vol = el('input', { type: 'range', min: 0.1, max: 1, step: 0.1, value: c.vol, 'aria-label': 'Volumen', style: 'width:100%;accent-color:var(--rosa)', onchange: ev => { c.vol = Number(ev.target.value); alGuarda(); alSuena('reserva'); } });
+  alCaja.replaceChildren(el('div', { class: 'carta' },
+    mudo && el('button', { class: 'btn', style: 'width:100%;margin-bottom:12px', on: () => AL.ctx.resume().then(() => { alSuena('mensaje'); alPinta(); }) }, 'Toca para encender el sonido'),
+    el('details', { open: abierto }, el('summary', { style: 'cursor:pointer;font-weight:600' }, AL.mal > 3 ? '🔕 Alertas sin conexión, reintentando' : '🔔 Alertas encendidas'),
+      el('div', { style: 'margin-top:12px' }, Object.entries(AL_TIPOS).map(([k, [t, s]]) => el('label', { class: 'sw' }, el('span', {}, t, el('small', {}, s)), el('input', { type: 'checkbox', checked: c[k], onchange: ev => { c[k] = ev.target.checked; alGuarda(); } }))),
+        el('label', { class: 'c', style: 'margin-top:12px' }, 'Volumen', vol), AL.fallan.length ? el('p', { class: 'sub' }, 'Por ahora no llegan: ' + AL.fallan.join(' y ')) : null,
+        el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, el('button', { class: 'btn dos', on: alPrueba }, 'Probar'), el('button', { class: 'btn dos', on: () => { c.on = false; alGuarda(); alPinta(); } }, 'Apagar'))) ),
+    AL.ultimos.length ? el('div', { style: 'margin-top:10px' }, AL.ultimos.map(x => el('a', { href: x.url || '#', target: '_blank', rel: 'noopener', style: 'display:block;padding:9px 0;border-top:1px solid var(--linea);text-decoration:none;color:inherit' }, el('b', { style: 'font-weight:600' }, x.titulo), el('span', { style: 'float:right;color:var(--suave);font-size:14px' }, HORA_AL(x.t)), el('small', { style: 'display:block;color:var(--suave);font-size:14px;overflow-wrap:anywhere' }, x.texto)))) : null));
+}
+
 // ============ INICIO ============
+if (AL.ok && AL.cfg.on && Notification.permission === 'granted') alReloj();
+alPinta();
 if (!/^https?:/.test(window.API_URL || '')) $('app').replaceChildren(el('div', { class: 'pin' }, el('h1', {}, 'Falta conectar la app'), el('p', {}, 'Pega la URL del Apps Script en config.js.')));
 else if (sesion) { $('app').replaceChildren(el('div', { class: 'pin' }, 'Cargando…')); recargar().then(pintar).catch(e => { if (e.codigo !== 'SESION') entrar(e.message); }); }
 else entrar();
